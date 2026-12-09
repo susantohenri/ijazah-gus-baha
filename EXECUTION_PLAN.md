@@ -1,6 +1,6 @@
 # Execution Plan — YouTube Gallery (Konten Gus Baha)
 
-> Status: **Disetujui — siap masuk Fase 1**
+> Status: **Fase 1 selesai — Fase 2 belum dieksekusi**
 > Basis: `README.md` (MVP) + `data.json` (5 galeri × 8 video = 40 video, hasil konversi `Konten.md`)
 
 ---
@@ -100,10 +100,10 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > 🔒 **Titik sinkron:** semua fase lain menunggu project selesai di-setup dan bisa di-build.
 
 **Tugas**
-- [ ] Buat project Android baru (Empty Compose Activity) di folder `android/`, package `com.henrisusanto.creativeislandhub`.
-- [ ] Konfigurasi Gradle: Compose BOM, Navigation, Retrofit, OkHttp, kotlinx.serialization, Coil.
-- [ ] Tambahkan `BuildConfig.CONTENT_URL` dari `gradle.properties`.
-- [ ] Buat struktur folder sesuai README:
+- [x] Buat project Android baru (Empty Compose Activity) di folder `android/`, package `com.henrisusanto.creativeislandhub`.
+- [x] Konfigurasi Gradle: Compose BOM, Navigation, Retrofit, OkHttp, kotlinx.serialization, Coil.
+- [x] Tambahkan `BuildConfig.CONTENT_URL` dari `gradle.properties`.
+- [x] Buat struktur folder sesuai README:
   ```text
   android/
   └── app/src/main/java/com/henrisusanto/creativeislandhub/
@@ -116,21 +116,21 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
       ├── viewmodel/
       └── MainActivity.kt
   ```
-- [ ] Setup `AppContainer` (manual DI) + `Application` class.
-- [ ] Pastikan build APK debug sukses dan app menampilkan layar kosong + judul.
+- [x] Setup `AppContainer` (manual DI) + `Application` class.
+- [x] Pastikan build APK debug sukses dan app menampilkan layar kosong + judul.
 
 **Output:** D1.
 **Gate:** `./gradlew assembleDebug` (dijalankan dari `android/`) hijau, app ter-install dan terbuka tanpa crash.
+**Status:** ✅ `BUILD SUCCESSFUL`; APK debug ter-install dan `MainActivity` terbuka di emulator tanpa crash. APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ---
 
 ### Fase 2 — Konten & Data Layer
 > ⚡ **Bisa paralel:** dengan Fase 3 (UI pakai fake repository) dan Fase 4 (asset `player.html` + WebView).
 
-**Tugas**
-- [x] Tentukan schema final `data.json` (lihat §6) + `version`/`updatedAt`.
-- [x] Generate `data.json` dari `Konten.md`: 5 galeri × 8 video = 40 video, lengkap dengan `thumbnail` dan `durationSeconds`. `Konten.md` dihapus setelah konversi.
-- [x] `data.json` sudah di-commit ke repo ini (branch `main`) dan tersedia via GitHub Raw.
+**Input:** `data.json` (5 galeri × 8 video) sudah tersedia di root repo dan GitHub Raw.
+
+**Tugas (belum dieksekusi)**
 - [ ] Model Kotlin `Gallery`, `Video`, `GalleryResponse` (`@Serializable`).
 - [ ] `ContentApi` (Retrofit) + `ContentRepository`:
   - [ ] Fetch + parse.
@@ -294,7 +294,7 @@ Aturan:
 - [ ] Tidak ada pelanggaran playback compliance (tanpa download stream / bypass ads).
 - [ ] Unit test & UI test utama hijau.
 - [ ] AAB release ter-build dan teruji di device fisik.
-- [x] `data.json` ter-commit dan dapat diakses lewat URL GitHub Raw.
+- [ ] `data.json` ter-commit dan dapat diakses lewat URL GitHub Raw.
 
 ---
 
@@ -314,11 +314,13 @@ Aturan:
 
 ## 9. Status & Langkah Berikutnya
 
-**Sudah selesai:**
-- [x] Keputusan final: nama aplikasi **Ijazah Gus Baha**, package `com.henrisusanto.creativeislandhub`, host repo ini, tampilan list sederhana.
-- [x] `data.json` digenerate dari `Konten.md` (5 galeri, 40 video); `Konten.md` dihapus.
-- [x] `data.json` sudah di-commit dan tersedia di GitHub Raw.
+**Sudah selesai (sesuai scope):**
+- [x] Fase 0 — keputusan final: nama aplikasi **Ijazah Gus Baha**, package `com.henrisusanto.creativeislandhub`, host repo ini, list sederhana.
+- [x] Fase 1 — scaffold Android di `android/`, `assembleDebug` sukses, ter-install & launch di emulator tanpa crash.
+
+**Belum dieksekusi:**
+- Fase 2 (Konten & Data Layer) dan fase setelahnya.
 
 **Berikutnya:**
-1. Jalankan Fase 0 (cek embed sampel).
-2. Mulai Fase 1: scaffold project di folder `android/`.
+1. Review hasil Fase 1.
+2. Tunggu approval sebelum masuk Fase 2.

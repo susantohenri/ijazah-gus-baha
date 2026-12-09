@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.IjazahGusBaha" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:statusBarColor">@color/purple_500</item>
+        <item name="android:navigationBarColor">@color/purple_500</item>
+    </style>
+</resources>
