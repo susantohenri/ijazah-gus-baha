@@ -1,5 +1,5 @@
 
-# YouTube Gallery
+# Ijazah Gus Baha
 
 Android application for browsing curated YouTube video collections managed remotely through a JSON file hosted on GitHub Raw.
 
@@ -82,18 +82,22 @@ Example:
 
 ## Project Structure
 
+Aplikasi Android berada di folder `android/`, sedangkan `data.json` berada di root repo.
+
 ```text
-app/
-├── data/
-│   ├── model/
-│   ├── remote/
-│   └── repository/
-├── ui/
-│   ├── gallery/
-│   ├── playlist/
-│   └── player/
-├── viewmodel/
-└── MainActivity.kt
+android/
+└── app/
+    └── src/main/java/com/henrisusanto/creativeislandhub/
+        ├── data/
+        │   ├── model/
+        │   ├── remote/
+        │   └── repository/
+        ├── ui/
+        │   ├── gallery/
+        │   ├── playlist/
+        │   └── player/
+        ├── viewmodel/
+        └── MainActivity.kt
 ```
 
 ## Configuration
@@ -102,7 +106,7 @@ Set the GitHub Raw JSON URL in the application configuration.
 
 ```kotlin
 const val CONTENT_URL =
-    "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/data.json"
+    "https://raw.githubusercontent.com/susantohenri/ijazah-gus-baha/main/data.json"
 ```
 
 ## Requirements
