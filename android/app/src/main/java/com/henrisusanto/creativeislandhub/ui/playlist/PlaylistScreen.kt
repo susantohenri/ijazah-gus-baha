@@ -25,19 +25,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
 import com.henrisusanto.creativeislandhub.ui.common.LoadingState
+import com.henrisusanto.creativeislandhub.ui.common.Thumbnail
 import com.henrisusanto.creativeislandhub.ui.common.message
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
@@ -106,7 +106,9 @@ private fun PlaylistContent(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("playlist_list"),
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item { GalleryHeader(gallery = gallery) }
@@ -125,13 +127,12 @@ private fun PlaylistContent(
 @Composable
 private fun GalleryHeader(gallery: Gallery) {
     Column {
-        AsyncImage(
+        Thumbnail(
             model = gallery.effectiveThumbnail,
             contentDescription = stringResource(
                 R.string.gallery_thumbnail_description,
                 gallery.title,
             ),
-            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
         )
         Column(Modifier.padding(16.dp)) {
@@ -158,7 +159,9 @@ private fun VideoRow(
     onClick: () -> Unit,
 ) {
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .testTag("playlist_video_${video.id}"),
         headlineContent = {
             Text(
                 text = video.title,
@@ -174,13 +177,12 @@ private fun VideoRow(
             )
         },
         leadingContent = {
-            AsyncImage(
+            Thumbnail(
                 model = video.thumbnailUrl,
                 contentDescription = stringResource(
                     R.string.video_thumbnail_description,
                     video.title,
                 ),
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(64.dp)
                     .clip(RoundedCornerShape(8.dp)),

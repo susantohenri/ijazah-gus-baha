@@ -5,8 +5,21 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+import java.io.File
+import java.util.Properties
+
 val contentUrl = (findProperty("CONTENT_URL") as String?)
     ?: "https://raw.githubusercontent.com/susantohenri/ijazah-gus-baha/main/data.json"
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val releaseStoreFile = keystoreProperties.getProperty("storeFile")
+    ?.let { path -> File(path).takeIf { it.isAbsolute } ?: rootProject.file(path) }
+val useReleaseSigning = releaseStoreFile?.exists() == true
 
 android {
     namespace = "com.henrisusanto.creativeislandhub"
@@ -23,8 +36,24 @@ android {
         buildConfigField("String", "CONTENT_URL", "\"$contentUrl\"")
     }
 
+    signingConfigs {
+        if (useReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (useReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -32,11 +32,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
+import com.henrisusanto.creativeislandhub.ui.common.Thumbnail
 import com.henrisusanto.creativeislandhub.ui.common.message
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
@@ -113,15 +113,19 @@ private fun GalleryCard(
     gallery: Gallery,
     onClick: () -> Unit,
 ) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    ElevatedCard(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("gallery_card_${gallery.id}"),
+    ) {
         Column {
-            AsyncImage(
+            Thumbnail(
                 model = gallery.effectiveThumbnail,
                 contentDescription = stringResource(
                     R.string.gallery_thumbnail_description,
                     gallery.title,
                 ),
-                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
             )
             Column(Modifier.padding(12.dp)) {

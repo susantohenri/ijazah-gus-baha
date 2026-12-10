@@ -1,6 +1,6 @@
 # Execution Plan — YouTube Gallery (Konten Gus Baha)
 
-> Status: **Fase 1–4 selesai; Fase 5 sebagian (cache offline + banner)**
+> Status: **Fase 1–6 selesai (QA sebagian: throttle, embed manual, dan device fisik belum); Fase 7 build release selesai (dokumen rilis, privacy policy, dan Play Console pending)**
 > Basis: `README.md` (MVP) + `data.json` (5 galeri × 8 video = 40 video, hasil konversi `Konten.md`)
 
 ---
@@ -204,7 +204,7 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 **Tugas**
 - [x] Timeout + retry terkontrol untuk fetch JSON (OkHttp connect/read 15 detik + retry UI).
 - [x] Validasi data: galeri kosong, video kosong, URL tidak valid → dilewati dengan log, bukan crash.
-- [ ] Fallback thumbnail placeholder bila gambar gagal dimuat.
+- [x] Fallback thumbnail placeholder bila gambar gagal dimuat (`Thumbnails.kt`: ikon placeholder saat loading/error, hilang saat sukses).
 - [x] Cache JSON terakhir (file) agar app tetap bisa dibuka offline dengan data terakhir + banner "offline".
 - [x] Pastikan tidak ada stream extraction/download; hanya embed resmi.
 - [x] Sembunyikan/tangani kontrol yang bisa melanggar ToS; branding YouTube tetap terlihat.
@@ -213,7 +213,7 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 
 **Output:** D5.
 **Gate:** airplane mode → data cache tampil + banner; JSON rusak → error state; tidak ada crash dari data aneh.
-**Status:** ✅ Cache file + banner offline terverifikasi di emulator (airplane mode → relaunch). Timeout, sanitasi, dan aksesibilitas dasar selesai. Placeholder thumbnail masih backlog kecil.
+**Status:** ✅ Cache file + banner offline terverifikasi di emulator (airplane mode → relaunch). Timeout, sanitasi, dan aksesibilitas dasar selesai. Placeholder thumbnail diimplementasikan dan teruji (`ThumbnailPlaceholderTest`: PNG invalid dan model `null` → placeholder, 2 test hijau). Total 44 unit test + 15 instrumentation test hijau.
 
 ---
 
@@ -226,16 +226,24 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
   - [x] `ContentRepository` sukses / HTTP 500 / timeout / JSON invalid (MockWebServer) + cache offline.
   - [x] Deserialisasi `data.json` (valid & invalid).
 - [x] Compose UI test:
-  - [ ] Galeri → Playlist menampilkan item.
+  - [x] Galeri → Playlist menampilkan item (`GalleryPlaylistFlowTest`: navigasi nyata, 5 galeri × 8 video, semua baris di-scroll/diverifikasi, back ke galeri; plus daftar 50 item ke akhir).
   - [x] Error state → retry.
 - [ ] QA matrix manual (minimal 2 device/emulator, 1 device fisik):
   - [x] Fresh install, airplane mode, rotasi, background/foreground, back stack (emulator API 37).
-  - [ ] Slow network/throttle, video embed restriction, daftar panjang (scroll), dan pengulangan di device fisik.
+  - [x] Daftar panjang (scroll) — 50 item di-scroll ke item terakhir (`GalleryPlaylistFlowTest.playlistScrollsThroughLongList`).
+  - [ ] Slow network/throttle, video embed restriction manual, dan pengulangan di device fisik — belum (lihat Status).
 - [x] Catat bug + prioritas (P0 blocker / P1 / P2), perbaiki P0/P1.
 
+**Bug log:**
+| ID | Bug / temuan | Prioritas | Status |
+|---|---|---|---|
+| — | Tidak ada bug P0/P1 | — | — |
+| B1 | Placeholder thumbnail masih backlog (kartu kosong saat gambar gagal) | P2 | Selesai (Fase 5) |
+| B2 | 9 warning lint dari dependency usang | P2 | Terbuka |
+
 **Output:** D6 + laporan QA singkat.
-**Gate:** tidak ada bug P0/P1; seluruh acceptance criteria MVP terpenuhi.
-**Status:** ✅ 44 unit test + 11 instrumentation test hijau di Pixel 8 Pro API 37; tidak ada bug P0/P1 tersisa. QA device fisik masih terbuka.
+**Gate:** tidak ada bug P0/P1; acceptance criteria MVP fungsional terpenuhi (QA manual throttle/embed/device fisik masih terbuka).
+**Status:** ✅ 44 unit test + 15 instrumentation test hijau di Pixel 8 Pro API 37 (`GalleryPlaylistFlowTest`, `ThumbnailPlaceholderTest` ditambahkan); tidak ada bug P0/P1. QA emulator: fresh install, offline banner + cache, rotasi, playlist 8 video + durasi, scroll daftar 50 item. Masih terbuka: slow network/throttle, embed restriction manual, dan device fisik (tidak ter-connect; hanya emulator API 37).
 
 ---
 
@@ -244,9 +252,9 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 
 **Tugas**
 - [x] Versioning `1.0.0` (`versionCode 1`).
-- [ ] Signing config release.
+- [x] Signing config release (kondisional dari `android/keystore.properties`; keystore lokal untuk build RC — upload key Play belum diganti).
 - [x] R8/ProGuard rules (Retrofit, serialization, JS interface) — `assembleRelease` sukses dengan minify + shrink.
-- [ ] Build AAB release + uji di device.
+- [x] Build AAB release + uji di device (`bundleRelease` + bundletool → emulator API 37: launch, 5 galeri, offline banner/cache; device fisik belum).
 - [ ] Dokumen rilis: cara update konten, URL JSON, changelog.
 - [ ] Kebijakan privasi sederhana (tidak mengumpulkan data pribadi; hanya network + YouTube embed).
 - [ ] Play Console: internal testing track, data safety, content rating.
@@ -254,6 +262,7 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 
 **Output:** D7.
 **Gate:** AAB ter-upload ke internal testing dan lolos review otomatis.
+**Status:** ✅ `assembleRelease` + `bundleRelease` sukses dengan R8/minify/shrink + signing; AAB 3.28 MB di-build dan diuji di emulator via bundletool (app launch, 5 galeri × 8 video, offline banner + cache). Dokumen rilis, privacy policy, dan upload Play Console belum.
 
 ---
 
@@ -292,16 +301,16 @@ Aturan:
 
 ## 7. Definition of Done (MVP)
 
-- [ ] 5 galeri dan 40 video termuat dari GitHub Raw tanpa update APK.
-- [ ] Galeri menampilkan thumbnail, judul, dan jumlah video.
-- [ ] Playlist menampilkan seluruh video beserta durasi.
+- [x] 5 galeri dan 40 video termuat dari GitHub Raw tanpa update APK.
+- [x] Galeri menampilkan thumbnail, judul, dan jumlah video.
+- [x] Playlist menampilkan seluruh video beserta durasi.
 - [ ] Video diputar via IFrame resmi; Play/Next/Prev berfungsi.
-- [ ] Loading, error jaringan, empty, dan video-unavailable state tampil benar.
-- [ ] Rotasi, background/foreground, dan back navigation tidak crash.
-- [ ] Tidak ada pelanggaran playback compliance (tanpa download stream / bypass ads).
-- [ ] Unit test & UI test utama hijau.
+- [x] Loading, error jaringan, empty, dan video-unavailable state tampil benar.
+- [x] Rotasi, background/foreground, dan back navigation tidak crash.
+- [x] Tidak ada pelanggaran playback compliance (tanpa download stream / bypass ads).
+- [x] Unit test & UI test utama hijau.
 - [ ] AAB release ter-build dan teruji di device fisik.
-- [ ] `data.json` ter-commit dan dapat diakses lewat URL GitHub Raw.
+- [x] `data.json` ter-commit dan dapat diakses lewat URL GitHub Raw.
 
 ---
 
@@ -328,16 +337,16 @@ Aturan:
 - [x] Fase 3 — UI Galeri/Playlist, navigasi, state loading/empty/error/retry + unit test ViewModel.
 
 - [x] Fase 4 — player IFrame resmi, error handling, retry API, rotasi stabil, `WebMessageListener` ber-allowlist.
-- [x] Fase 5 (sebagian) — cache offline + banner, timeout, sanitasi, aksesibilitas dasar.
-- [x] Fase 6 (sebagian) — 44 unit test + 11 instrumentation test hijau di API 37.
-- [x] Fase 7 (sebagian) — R8/shrink release, versioning 1.0.0, CI GitHub Actions.
+- [x] Fase 5 — cache offline + banner, timeout, sanitasi, aksesibilitas, placeholder thumbnail.
+- [x] Fase 6 — 44 unit + 15 instrumentation test hijau (termasuk galeri→playlist dan daftar 50 item); QA emulator: offline/cache, rotasi, playlist, back. Masih terbuka: throttle, embed manual, device fisik.
+- [x] Fase 7 (build) — signing kondisional, R8/shrink, AAB release ter-build dan diuji di emulator via bundletool. Masih terbuka: dokumen rilis, privacy policy, Play Console.
 
 **Belum dieksekusi:**
-- QA E2E penuh di device fisik (3 video × 2 galeri, throttle, embed restriction).
-- Signing release, AAB, Play Console, privacy policy.
-- Placeholder thumbnail, upgrade dependency usang.
+- QA manual: slow network/throttle, embed restriction pada sampel video, dan pengulangan di device fisik (tidak ada device ter-connect; hanya emulator API 37).
+- Dokumen rilis (`RELEASE.md`: cara update konten, URL JSON, changelog), privacy policy, dan Play Console (internal testing, data safety, content rating) — butuh akun Play Developer + upload key.
+- Upgrade dependency usang (9 warning lint).
 
 **Berikutnya:**
-1. Jalankan gate QA Fase 4/Fase 6 di device fisik.
-2. Commit per fase (Fase 2, 3, 4, cleanup).
-3. Lanjut signing + AAB untuk Fase 7.
+1. Commit perubahan Fase 5–7 (placeholder thumbnail, UI test baru, signing/AAB).
+2. Tambah dokumen rilis + privacy policy.
+3. Jalankan QA throttle/embed manual bila device tersedia; ganti ke upload key Play lalu upload AAB ke internal testing.
