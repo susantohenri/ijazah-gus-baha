@@ -1,7 +1,6 @@
 package com.henrisusanto.creativeislandhub.ui.player
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -9,27 +8,25 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,34 +34,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
+import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
 import com.henrisusanto.creativeislandhub.ui.common.LoadingState
-import com.henrisusanto.creativeislandhub.ui.common.findActivity
 import com.henrisusanto.creativeislandhub.ui.common.message
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerEffect
+import com.henrisusanto.creativeislandhub.viewmodel.PlayerPlaybackState
+import com.henrisusanto.creativeislandhub.viewmodel.PlayerUiState
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerViewModel
 import kotlinx.coroutines.flow.collectLatest
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
     galleryId: String,
@@ -80,12 +77,10 @@ fun PlayerScreen(
 
     if (gallery != null) {
         if (gallery.videos.isEmpty()) {
-            Scaffold(
-                topBar = { PlayerTopBar(stringResource(R.string.player_title), onBack) },
-            ) { paddingValues ->
+            PlayerScreenBackground {
                 EmptyState(
                     message = stringResource(R.string.empty_videos),
-                    modifier = Modifier.padding(paddingValues),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         } else {
@@ -94,53 +89,44 @@ fun PlayerScreen(
                 initialIndex = videoIndex,
                 onBack = onBack,
                 playerViewModel = playerViewModel,
+                onVideoPlaying = { video ->
+                    galleryViewModel.recordWatched(gallery.id, video.id)
+                },
             )
         }
         return
     }
 
-    Scaffold(
-        topBar = { PlayerTopBar(stringResource(R.string.player_title), onBack) },
-    ) { paddingValues ->
+    PlayerScreenBackground {
         when (val state = galleryUiState) {
-            GalleryUiState.Loading -> LoadingState(Modifier.padding(paddingValues))
+            GalleryUiState.Loading -> LoadingState(Modifier.fillMaxSize())
             is GalleryUiState.Error -> ErrorState(
                 message = state.error.message(),
                 onRetry = galleryViewModel::load,
-                modifier = Modifier.padding(paddingValues),
+                modifier = Modifier.fillMaxSize(),
             )
             GalleryUiState.Empty -> EmptyState(
                 message = stringResource(R.string.empty_galleries),
-                modifier = Modifier.padding(paddingValues),
+                modifier = Modifier.fillMaxSize(),
             )
             is GalleryUiState.Success -> EmptyState(
                 message = stringResource(R.string.video_not_found),
-                modifier = Modifier.padding(paddingValues),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlayerTopBar(title: String, onBack: () -> Unit) {
-    TopAppBar(
-        title = {
-            Text(
-                text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-        },
-    )
+private fun PlayerScreenBackground(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,11 +136,10 @@ fun PlayerScreenContent(
     initialIndex: Int,
     onBack: () -> Unit,
     playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
+    onVideoPlaying: (Video) -> Unit = {},
     playerContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val view = LocalView.current
-    val configuration = LocalConfiguration.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(gallery, initialIndex) {
@@ -162,6 +147,18 @@ fun PlayerScreenContent(
     }
 
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
+
+    var recordedVideoId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.playbackState, uiState.currentVideo?.id) {
+        val video = uiState.currentVideo
+        if (uiState.playbackState == PlayerPlaybackState.PLAYING &&
+            video != null &&
+            video.id != recordedVideoId
+        ) {
+            recordedVideoId = video.id
+            onVideoPlaying(video)
+        }
+    }
 
     var customView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember {
@@ -180,21 +177,11 @@ fun PlayerScreenContent(
         exitFullscreen()
     }
 
-    DisposableEffect(isFullscreen, view) {
-        val window = context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        if (controller != null) {
-            if (isFullscreen) {
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                controller.hide(WindowInsetsCompat.Type.systemBars())
-            } else {
-                controller.show(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-        onDispose {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
+    // System back must follow the same rule as the top-bar arrow: out of the
+    // fullscreen player there is nothing more to consume, so hand the press to
+    // the caller (MainActivity navigates to the playlist of this gallery).
+    BackHandler(enabled = !isFullscreen) {
+        onBack()
     }
 
     LaunchedEffect(uiState.currentIndex) {
@@ -221,127 +208,133 @@ fun PlayerScreenContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                if (!isFullscreen) {
-                    PlayerTopBar(
-                        title = uiState.galleryTitle.ifBlank {
-                            stringResource(R.string.player_title)
-                        },
-                        onBack = onBack,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = gallery.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = Color.White,
                     )
-                }
-            },
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        ) { paddingValues ->
-            val playerBox: @Composable (Modifier) -> Unit = { boxModifier ->
-                PlayerViewport(
-                    uiState = uiState,
-                    onReady = playerViewModel::onPlayerReady,
-                    onStateChange = playerViewModel::onPlayerStateChange,
-                    onError = playerViewModel::onPlayerError,
-                    onAutoplayBlocked = playerViewModel::onAutoplayBlocked,
-                    onAppBackgrounded = playerViewModel::onAppBackgrounded,
-                    onPlayClick = playerViewModel::play,
-                    onRetryClick = playerViewModel::retry,
-                    onNextClick = playerViewModel::next,
-                    onPreviousClick = playerViewModel::previous,
-                    onWatchOnYouTube = onWatchOnYouTube,
-                    onShowCustomView = { viewFromChrome, callback ->
-                        customView = viewFromChrome
-                        customViewCallback = callback
-                    },
-                    onHideCustomView = {
-                        customView = null
-                        customViewCallback = null
-                    },
-                    modifier = boxModifier,
-                    playerContent = playerContent,
-                )
-            }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = Color.White,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Black,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White,
+                ),
+            )
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        containerColor = Color.Black,
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            PlayerViewport(
+                uiState = uiState,
+                onReady = playerViewModel::onPlayerReady,
+                onStateChange = playerViewModel::onPlayerStateChange,
+                onError = playerViewModel::onPlayerError,
+                onAutoplayBlocked = playerViewModel::onAutoplayBlocked,
+                onAppBackgrounded = playerViewModel::onAppBackgrounded,
+                onPlayClick = playerViewModel::play,
+                onRetryClick = playerViewModel::retry,
+                onTap = {
+                    if (uiState.isPlaying) playerViewModel.pause() else playerViewModel.play()
+                },
+                onSwipeUp = playerViewModel::previous,
+                onSwipeDown = playerViewModel::next,
+                onWatchOnYouTube = onWatchOnYouTube,
+                onShowCustomView = { viewFromChrome, callback ->
+                    customView = viewFromChrome
+                    customViewCallback = callback
+                },
+                onHideCustomView = {
+                    customView = null
+                    customViewCallback = null
+                },
+                modifier = Modifier.fillMaxSize(),
+                playerContent = playerContent,
+            )
 
-            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            val showSecondaryContent = uiState.error == null && !uiState.showPlayOverlay
-            if (isLandscape) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(if (showSecondaryContent) 1.4f else 1f)
-                            .fillMaxHeight()
-                            .background(Color.Black),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        playerBox(
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f),
-                        )
-                    }
-                    if (showSecondaryContent) {
-                        VideoInfoAndControls(
-                            uiState = uiState,
-                            onPrevious = playerViewModel::previous,
-                            onPlay = playerViewModel::play,
-                            onPause = playerViewModel::pause,
-                            onNext = playerViewModel::next,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                ) {
-                    playerBox(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f),
-                    )
-                    if (showSecondaryContent) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            VideoInfoAndControls(
-                                uiState = uiState,
-                                onPrevious = playerViewModel::previous,
-                                onPlay = playerViewModel::play,
-                                onPause = playerViewModel::pause,
-                                onNext = playerViewModel::next,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-            }
+            PlayerTitleOverlay(uiState = uiState)
         }
+    }
 
-        val activeCustomView = customView
-        if (activeCustomView != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-            ) {
-                AndroidView(
-                    factory = {
-                        (activeCustomView.parent as? ViewGroup)?.removeView(activeCustomView)
-                        activeCustomView
-                    },
-                    modifier = Modifier.fillMaxSize(),
+    val activeCustomView = customView
+    if (activeCustomView != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            AndroidView(
+                factory = {
+                    (activeCustomView.parent as? ViewGroup)?.removeView(activeCustomView)
+                    activeCustomView
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerTitleOverlay(uiState: PlayerUiState) {
+    val video = uiState.currentVideo ?: return
+    // Diletakkan di area sepertiga bawah layar, bukan di tepi bawah.
+    val bottomGap = (LocalConfiguration.current.screenHeightDp / 5).dp
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = bottomGap)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.8f),
+                        ),
+                    ),
                 )
-            }
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = video.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    R.string.player_position,
+                    uiState.currentIndex + 1,
+                    uiState.videos.size,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.8f),
+            )
         }
     }
 }

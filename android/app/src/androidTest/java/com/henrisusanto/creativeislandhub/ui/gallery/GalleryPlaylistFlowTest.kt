@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -89,8 +90,10 @@ class GalleryPlaylistFlowTest {
                         PlaylistScreen(
                             galleryId = galleryId,
                             onBack = { navController.popBackStack() },
-                            onVideoClick = { _, videoIndex ->
-                                navController.navigate(NavRoutes.player(galleryId, videoIndex))
+                            onVideoClick = { selectedGalleryId, videoIndex ->
+                                navController.navigate(
+                                    NavRoutes.player(selectedGalleryId, videoIndex),
+                                )
                             },
                             viewModel = viewModel,
                         )
@@ -140,6 +143,33 @@ class GalleryPlaylistFlowTest {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+    }
+
+    @Test
+    fun searchFiltersGalleriesByTitle() {
+        val galleries = listOf(
+            sampleGallery(1),
+            Gallery(
+                id = "kajian",
+                title = "Kajian Kitab",
+                thumbnail = "https://i.ytimg.com/vi/$thumbnailId/hqdefault.jpg",
+                videos = listOf(video(2, 0)),
+            ),
+        )
+        setApp(galleries)
+
+        waitUntilAllGalleriesAreDisplayed(galleries)
+
+        composeRule.onNodeWithTag("gallery_search").performTextInput("kajian")
+
+        composeRule.waitUntil(5_000) {
+            composeRule
+                .onAllNodesWithTag("gallery_card_kajian")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag("gallery_card_kajian").assertIsDisplayed()
+        composeRule.onNodeWithTag("gallery_card_gallery-1").assertDoesNotExist()
     }
 
     @Test

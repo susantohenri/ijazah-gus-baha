@@ -8,6 +8,8 @@ import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.repository.ContentError
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,15 +28,45 @@ sealed interface GalleryUiState {
 
 class GalleryViewModel(
     private val repository: ContentRepository,
+    private val watchedVideoStore: WatchedVideoStore? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<GalleryUiState>(GalleryUiState.Loading)
     val uiState: StateFlow<GalleryUiState> = _uiState.asStateFlow()
 
+    private val _lastWatched = MutableStateFlow(watchedVideoStore?.read())
+    val lastWatched: StateFlow<WatchedVideo?> = _lastWatched.asStateFlow()
+
+    private val _openedGalleryIds = MutableStateFlow<Set<String>>(
+        watchedVideoStore?.readOpenedGalleryIds().orEmpty(),
+    )
+    /** Galleries opened at least once; a gallery absent here is opened for the first time. */
+    val openedGalleryIds: StateFlow<Set<String>> = _openedGalleryIds.asStateFlow()
+
     private var loadJob: Job? = null
 
     init {
         load()
+    }
+
+    /** Records the video that just started playing so the home screen can prioritize it. */
+    fun recordWatched(galleryId: String, videoId: String) {
+        val watched = WatchedVideo(galleryId = galleryId, videoId = videoId)
+        watchedVideoStore?.write(watched)
+        _lastWatched.value = watched
+        markGalleryOpened(galleryId)
+    }
+
+    /**
+     * Marks [galleryId] as opened.
+     *
+     * @return `true` when this is the first time the gallery is opened.
+     */
+    fun markGalleryOpened(galleryId: String): Boolean {
+        if (galleryId.isBlank() || galleryId in _openedGalleryIds.value) return false
+        watchedVideoStore?.markGalleryOpened(galleryId)
+        _openedGalleryIds.value = _openedGalleryIds.value + galleryId
+        return true
     }
 
     fun load() {
@@ -64,8 +96,11 @@ class GalleryViewModel(
     }
 
     companion object {
-        fun factory(repository: ContentRepository) = viewModelFactory {
-            initializer { GalleryViewModel(repository) }
+        fun factory(
+            repository: ContentRepository,
+            watchedVideoStore: WatchedVideoStore? = null,
+        ) = viewModelFactory {
+            initializer { GalleryViewModel(repository, watchedVideoStore) }
         }
     }
 }

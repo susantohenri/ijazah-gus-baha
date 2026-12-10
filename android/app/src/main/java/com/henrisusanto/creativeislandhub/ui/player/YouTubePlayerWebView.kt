@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewConfiguration
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -13,6 +14,7 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +71,9 @@ fun YouTubePlayerWebView(
     onError: (Int) -> Unit,
     onAutoplayBlocked: () -> Unit,
     onAppBackgrounded: () -> Unit,
+    onTap: () -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
     onShowCustomView: (View, WebChromeClient.CustomViewCallback) -> Unit,
     onHideCustomView: () -> Unit,
     modifier: Modifier = Modifier,
@@ -190,6 +195,21 @@ fun YouTubePlayerWebView(
             loadUrl(PLAYER_URL)
         }
     }
+
+    val touchHandler = remember(context) {
+        val configuration = ViewConfiguration.get(context)
+        PlayerTouchHandler(
+            onTap = {},
+            onSwipeUp = {},
+            onSwipeDown = {},
+            touchSlop = configuration.scaledTouchSlop.toFloat(),
+            swipeThreshold = 120f * context.resources.displayMetrics.density,
+        )
+    }
+    SideEffect {
+        touchHandler.updateCallbacks(onTap, onSwipeUp, onSwipeDown)
+    }
+    webView.setOnTouchListener { _, event -> touchHandler.onTouchEvent(event) }
 
     LaunchedEffect(pageReloadToken) {
         if (pageReloadToken == lastPageReloadToken) return@LaunchedEffect

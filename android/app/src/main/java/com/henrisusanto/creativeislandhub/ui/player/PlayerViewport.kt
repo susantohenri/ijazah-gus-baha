@@ -14,11 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -29,17 +30,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.unit.dp
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerError
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerPlaybackState
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerUiState
+import kotlin.math.abs
 
 /**
  * The player surface: WebView (or an injected test double) plus its overlays.
@@ -55,10 +60,11 @@ internal fun PlayerViewport(
     onError: (Int) -> Unit,
     onAutoplayBlocked: () -> Unit,
     onAppBackgrounded: () -> Unit,
+    onTap: () -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
     onPlayClick: () -> Unit,
     onRetryClick: () -> Unit,
-    onNextClick: () -> Unit,
-    onPreviousClick: () -> Unit,
     onWatchOnYouTube: (String) -> Unit,
     onShowCustomView: (View, WebChromeClient.CustomViewCallback) -> Unit,
     onHideCustomView: () -> Unit,
@@ -71,6 +77,12 @@ internal fun PlayerViewport(
     ) {
         if (playerContent != null) {
             playerContent(Modifier.fillMaxSize())
+            PlayerGestureSurface(
+                onTap = onTap,
+                onSwipeUp = onSwipeUp,
+                onSwipeDown = onSwipeDown,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             YouTubePlayerWebView(
                 videoId = uiState.currentVideoId,
@@ -84,6 +96,9 @@ internal fun PlayerViewport(
                 onError = onError,
                 onAutoplayBlocked = onAutoplayBlocked,
                 onAppBackgrounded = onAppBackgrounded,
+                onTap = onTap,
+                onSwipeUp = onSwipeUp,
+                onSwipeDown = onSwipeDown,
                 onShowCustomView = onShowCustomView,
                 onHideCustomView = onHideCustomView,
                 modifier = Modifier.fillMaxSize(),
@@ -93,13 +108,9 @@ internal fun PlayerViewport(
         if (uiState.error != null) {
             PlayerErrorOverlay(
                 error = uiState.error,
-                hasNext = uiState.hasNext,
-                hasPrevious = uiState.hasPrevious,
                 canRetry = uiState.error.canRetry,
                 watchOnYouTubeUrl = uiState.currentVideo?.youtubeUrl,
                 onRetry = onRetryClick,
-                onNext = onNextClick,
-                onPrevious = onPreviousClick,
                 onWatchOnYouTube = onWatchOnYouTube,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -116,6 +127,54 @@ internal fun PlayerViewport(
             CircularProgressIndicator(color = Color.White)
         }
     }
+}
+
+/**
+ * Full-screen tap/drag layer above the video surface.
+ *
+ * Tap toggles play/pause. A vertical swipe up goes to the previous video and
+ * a swipe down goes to the next one. The gesture layer also keeps the embedded
+ * player from handling taps itself.
+ */
+@Composable
+private fun PlayerGestureSurface(
+    onTap: () -> Unit,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .testTag("player_gesture_surface")
+            .pointerInput(Unit) {
+                val touchSlop = viewConfiguration.touchSlop
+                val swipeThreshold = with(density) { 120.dp.toPx() }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    var total = Offset.Zero
+                    var previousPosition = down.position
+                    var swipeHappened = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed) break
+                        total += change.position - previousPosition
+                        previousPosition = change.position
+                        if (!swipeHappened &&
+                            abs(total.y) > swipeThreshold &&
+                            abs(total.y) > abs(total.x)
+                        ) {
+                            swipeHappened = true
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                    when {
+                        swipeHappened -> if (total.y < 0f) onSwipeUp() else onSwipeDown()
+                        total.getDistance() <= swipeThreshold -> onTap()
+                    }
+                }
+            },
+    )
 }
 
 @Composable
@@ -168,13 +227,9 @@ private fun PlayOverlay(
 @Composable
 private fun PlayerErrorOverlay(
     error: PlayerError,
-    hasNext: Boolean,
-    hasPrevious: Boolean,
     canRetry: Boolean,
     watchOnYouTubeUrl: String?,
     onRetry: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
     onWatchOnYouTube: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -203,16 +258,6 @@ private fun PlayerErrorOverlay(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (hasPrevious) {
-                OutlinedButton(
-                    onClick = onPrevious,
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("player_error_previous"),
-                ) {
-                    Text(text = stringResource(R.string.previous_video), color = Color.White)
-                }
-            }
             if (canRetry) {
                 OutlinedButton(
                     onClick = onRetry,
@@ -231,16 +276,6 @@ private fun PlayerErrorOverlay(
                         .testTag("player_error_watch_youtube"),
                 ) {
                     Text(text = stringResource(R.string.watch_on_youtube), color = Color.White)
-                }
-            }
-            if (hasNext) {
-                Button(
-                    onClick = onNext,
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("player_error_next"),
-                ) {
-                    Text(text = stringResource(R.string.next_video))
                 }
             }
         }

@@ -1,20 +1,24 @@
 package com.henrisusanto.creativeislandhub.ui.player
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.ui.theme.IjazahGusBahaTheme
+import com.henrisusanto.creativeislandhub.viewmodel.PlayerPlaybackState
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerViewModel
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,100 +52,153 @@ class PlayerScreenTest {
         ),
     )
 
-    @Test
-    fun nextAndPreviousUpdateTitleAndRespectBoundaries() {
-        val viewModel = PlayerViewModel()
+    private fun setPlayer(viewModel: PlayerViewModel, initialIndex: Int = 0) {
         composeRule.setContent {
             IjazahGusBahaTheme {
                 PlayerScreenContent(
                     gallery = testGallery(),
-                    initialIndex = 0,
+                    initialIndex = initialIndex,
                     onBack = {},
                     playerViewModel = viewModel,
                     playerContent = { modifier -> Box(modifier) },
                 )
             }
         }
+    }
 
-        composeRule.onNodeWithText("Gus Baha Video Satu").assertIsDisplayed()
-        composeRule.onNodeWithText("Video 1 dari 3").assertIsDisplayed()
-        composeRule.onNodeWithText("Sebelumnya").assertIsNotEnabled()
-        composeRule.onNodeWithText("Berikutnya").assertIsEnabled()
+    private fun waitUntilVideoShown(title: String) {
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 
-        composeRule.onNodeWithTag("player_control_next").performClick()
-        composeRule.onNodeWithText("Gus Baha Video Dua").assertIsDisplayed()
-        composeRule.onNodeWithText("Video 2 dari 3").assertIsDisplayed()
-        composeRule.onNodeWithText("Sebelumnya").assertIsEnabled()
-        composeRule.onNodeWithText("Berikutnya").assertIsEnabled()
-
-        composeRule.onNodeWithTag("player_control_next").performClick()
-        composeRule.onNodeWithText("Gus Baha Video Tiga").assertIsDisplayed()
-        composeRule.onNodeWithText("Video 3 dari 3").assertIsDisplayed()
-        composeRule.onNodeWithText("Berikutnya").assertIsNotEnabled()
-
-        composeRule.onNodeWithTag("player_control_previous").performClick()
-        composeRule.onNodeWithText("Gus Baha Video Dua").assertIsDisplayed()
-        composeRule.onNodeWithText("Video 2 dari 3").assertIsDisplayed()
+    private fun assertNodeDoesNotExist(tag: String) {
+        assertTrue(
+            "Expected no node with tag: $tag",
+            composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
-    fun embedError150ShowsMessageAndAllowsSkippingToNext() {
+    fun titleOverlayShowsVideoTitleAndPosition() {
         val viewModel = PlayerViewModel()
-        composeRule.setContent {
-            IjazahGusBahaTheme {
-                PlayerScreenContent(
-                    gallery = testGallery(),
-                    initialIndex = 0,
-                    onBack = {},
-                    playerViewModel = viewModel,
-                    playerContent = { modifier -> Box(modifier) },
-                )
-            }
+        setPlayer(viewModel)
+
+        waitUntilVideoShown("Gus Baha Video Satu")
+        composeRule.onNodeWithText("Gus Baha Video Satu").assertIsDisplayed()
+        composeRule.onNodeWithText("Video 1 dari 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun tapTogglesPlayPause() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel)
+
+        composeRule.runOnUiThread { viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_PLAYING) }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.isPlaying }
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { click() }
+        composeRule.waitUntil(5_000) { !viewModel.uiState.value.isPlaying }
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { click() }
+        composeRule.waitUntil(5_000) {
+            viewModel.uiState.value.playbackState == PlayerPlaybackState.BUFFERING
         }
+        composeRule.runOnUiThread { viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_PLAYING) }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.isPlaying }
+    }
+
+    @Test
+    fun swipeUpGoesPreviousAndSwipeDownGoesNext() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel, initialIndex = 1)
+        waitUntilVideoShown("Gus Baha Video Dua")
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 0 }
+        composeRule.onNodeWithText("Gus Baha Video Satu").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
+        composeRule.onNodeWithText("Gus Baha Video Dua").assertIsDisplayed()
+    }
+
+    @Test
+    fun swipeAtBoundariesStaysOnCurrentVideo() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel, initialIndex = 0)
+        waitUntilVideoShown("Gus Baha Video Satu")
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 0 }
+
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
+    }
+
+    @Test
+    fun playerHasNoPlaybackControls() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel)
+
+        assertNodeDoesNotExist("player_control_previous")
+        assertNodeDoesNotExist("player_control_next")
+        assertNodeDoesNotExist("player_control_play_pause")
+        assertNodeDoesNotExist("player_error_previous")
+        assertNodeDoesNotExist("player_error_next")
+    }
+
+    @Test
+    fun topBarShowsBackArrowAndGalleryName() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel)
+
+        composeRule.onNodeWithContentDescription("Kembali").assertIsDisplayed()
+        composeRule.onNodeWithText("Rezeki, Kerja & Kehidupan").assertIsDisplayed()
+    }
+
+    @Test
+    fun embedErrorShowsMessageAndSwipeDownSkipsToNext() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel)
 
         composeRule.runOnUiThread {
             viewModel.onPlayerError(PlayerViewModel.ERROR_EMBED_DISABLED_150)
         }
-
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Video tidak dapat diputar di aplikasi")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("player_error_next").performClick()
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
         composeRule.onNodeWithText("Gus Baha Video Dua").assertIsDisplayed()
     }
 
     @Test
-    fun autoplayBlockedAndLifecyclePauseShowPlayOverlay() {
+    fun autoplayBlockedShowsPlayOverlayAndStartsPlayback() {
         val viewModel = PlayerViewModel()
-        composeRule.setContent {
-            IjazahGusBahaTheme {
-                PlayerScreenContent(
-                    gallery = testGallery(),
-                    initialIndex = 0,
-                    onBack = {},
-                    playerViewModel = viewModel,
-                    playerContent = { modifier -> Box(modifier) },
-                )
-            }
-        }
+        setPlayer(viewModel)
 
-        composeRule.runOnUiThread {
-            viewModel.onAutoplayBlocked()
-        }
+        composeRule.runOnUiThread { viewModel.onAutoplayBlocked() }
         composeRule.onNodeWithTag("player_play_overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Ketuk Putar untuk memulai video").assertIsDisplayed()
 
-        composeRule.runOnUiThread {
-            viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_PLAYING)
+        composeRule.onNodeWithTag("player_play_overlay").performClick()
+        composeRule.waitUntil(5_000) {
+            viewModel.uiState.value.playbackState == PlayerPlaybackState.BUFFERING
         }
-        composeRule.onNodeWithTag("player_control_play_pause").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Jeda video").assertIsDisplayed()
+    }
 
-        composeRule.runOnUiThread {
-            viewModel.onAppBackgrounded()
-        }
+    @Test
+    fun lifecyclePauseShowsPlayOverlay() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel)
+
+        composeRule.runOnUiThread { viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_PLAYING) }
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.isPlaying }
+
+        composeRule.runOnUiThread { viewModel.onAppBackgrounded() }
         composeRule.onNodeWithTag("player_play_overlay").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Putar video").assertIsDisplayed()
     }
@@ -149,17 +206,7 @@ class PlayerScreenTest {
     @Test
     fun permanentEmbedErrorOffersWatchOnYouTubeInsteadOfRetry() {
         val viewModel = PlayerViewModel()
-        composeRule.setContent {
-            IjazahGusBahaTheme {
-                PlayerScreenContent(
-                    gallery = testGallery(),
-                    initialIndex = 0,
-                    onBack = {},
-                    playerViewModel = viewModel,
-                    playerContent = { modifier -> Box(modifier) },
-                )
-            }
-        }
+        setPlayer(viewModel)
 
         composeRule.runOnUiThread {
             viewModel.onPlayerError(PlayerViewModel.ERROR_EMBED_DISABLED_150)
@@ -170,6 +217,6 @@ class PlayerScreenTest {
         }
 
         composeRule.onNodeWithTag("player_error_watch_youtube").assertIsDisplayed()
-        composeRule.onNodeWithTag("player_error_retry").assertDoesNotExist()
+        assertNodeDoesNotExist("player_error_retry")
     }
 }

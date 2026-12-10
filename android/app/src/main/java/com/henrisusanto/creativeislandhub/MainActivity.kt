@@ -41,6 +41,11 @@ class MainActivity : ComponentActivity() {
                                 onGalleryClick = { galleryId ->
                                     navController.navigate(NavRoutes.playlist(galleryId))
                                 },
+                                onPlayVideo = { galleryId, videoIndex ->
+                                    navController.navigate(
+                                        NavRoutes.player(galleryId, videoIndex),
+                                    )
+                                },
                                 viewModel = galleryViewModel,
                             )
                         }
@@ -80,7 +85,18 @@ class MainActivity : ComponentActivity() {
                             PlayerScreen(
                                 galleryId = galleryId,
                                 videoIndex = videoIndex,
-                                onBack = { navController.popBackStack() },
+                                onBack = {
+                                    // Back from the player always lands on the video
+                                    // list (playlist), not the gallery list - even when
+                                    // the player was opened directly from the gallery.
+                                    if (!NavRoutes.navigateBackToPlaylist(
+                                            navController,
+                                            galleryId,
+                                        )
+                                    ) {
+                                        navController.popBackStack()
+                                    }
+                                },
                                 galleryViewModel = galleryViewModel,
                             )
                         }

@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Ijazah Gus Baha</string>
     <string name="galleries_title">Galeri</string>
+    <string name="search_galleries">Pencarian</string>
+    <string name="clear_search">Hapus pencarian</string>
     <plurals name="video_count">
         <item quantity="one">%1$d video</item>
         <item quantity="other">%1$d video</item>

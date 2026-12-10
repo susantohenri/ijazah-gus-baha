@@ -235,4 +235,46 @@ class PlayerViewModelTest {
         assertNotNull(retried.error)
         assertEquals(initialToken, retried.loadToken)
     }
+
+    @Test
+    fun `first video of a gallery autoplays on bind`() {
+        val viewModel = PlayerViewModel()
+        viewModel.bindPlaylist(sampleGallery(), initialIndex = 0)
+
+        val state = viewModel.uiState.value
+        assertEquals(0, state.currentIndex)
+        assertTrue(state.autoplayRequested)
+        assertTrue(state.autoplayOnLoad)
+        assertEquals(PlayerPlaybackState.LOADING, state.playbackState)
+    }
+
+    @Test
+    fun `video ending automatically advances to the next video`() {
+        val viewModel = PlayerViewModel()
+        viewModel.bindPlaylist(sampleGallery(), initialIndex = 0)
+        viewModel.onPlayerReady()
+
+        viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.currentIndex)
+        assertEquals("Video 2", state.currentVideo?.title)
+        assertEquals(PlayerPlaybackState.LOADING, state.playbackState)
+        assertTrue(state.autoplayRequested)
+    }
+
+    @Test
+    fun `last video ending stays on the last video`() {
+        val viewModel = PlayerViewModel()
+        viewModel.bindPlaylist(sampleGallery(), initialIndex = 2)
+        viewModel.onPlayerReady()
+
+        viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
+
+        val state = viewModel.uiState.value
+        assertEquals(2, state.currentIndex)
+        assertEquals("Video 3", state.currentVideo?.title)
+        assertEquals(PlayerPlaybackState.ENDED, state.playbackState)
+        assertFalse(state.autoplayRequested)
+    }
 }

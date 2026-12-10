@@ -1,0 +1,162 @@
+# Worklog
+
+## 2026-12-10
+
+### Halaman utama: judul "Galeri" diganti search bar
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`
+  - Judul `TopAppBar` "Galeri" diganti menjadi kolom pencarian (`OutlinedTextField`)
+    dengan ikon cari dan tombol hapus (clear).
+  - Daftar galeri difilter berdasarkan judul secara case-insensitive saat pengguna mengetik.
+  - Bila hasil pencarian kosong, ditampilkan pesan "Galeri tidak ditemukan."
+- `android/app/src/main/res/values/strings.xml`
+  - Menambah string `search_galleries` ("Pencarian") dan `clear_search` ("Hapus pencarian").
+- `android/app/src/androidTest/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryPlaylistFlowTest.kt`
+  - Menambah test `searchFiltersGalleriesByTitle` untuk memverifikasi filter pencarian.
+- Verifikasi: `./gradlew :app:compileDebugKotlin` berhasil.
+
+### Halaman utama: galeri jadi 1 kolom, thumbnail kiri + judul kanan
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`
+  - `LazyVerticalGrid` diganti `GridCells.Fixed(1)` (sertakan skeleton), jadi setiap baris berisi 1 item.
+  - `GalleryCard` diubah menjadi `Row`: thumbnail 120dp (rasio 16:9) di kiri, `Column` di kanan berisi judul (maks 2 baris) dan jumlah video di bawahnya.
+  - `GalleryCardSkeleton` diubah mengikuti layout baru (thumbnail kiri, blok teks kanan).
+- Verifikasi: `./gradlew :app:compileDebugKotlin` dan `:app:testDebugUnitTest` lulus, serta `:app:connectedDebugAndroidTest` untuk `GalleryPlaylistFlowTest` (3 tes) lulus.
+
+### Halaman nonton video: fullscreen, tap putar/jeda, swipe navigasi
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreen.kt`
+  - Menghapus top app bar/tombol kembali dan panel info di bawah video; tampilan kini memenuhi layar dengan system bar tersembunyi (muncul lagi saat keluar dari halaman).
+  - Menambahkan overlay judul video + posisi di bagian bawah video.
+  - Tap di layar: pause/play; swipe up: video sebelumnya; swipe down: video berikutnya. Autoplay tetap aktif.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerViewport.kt`
+  - Gesture surface Compose dipakai untuk test double; error overlay kehilangan tombol sebelumnya/berikutnya (tombol coba lagi dan tonton di YouTube tetap).
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/YouTubePlayerWebView.kt`
+  - Menambahkan `OnTouchListener` + `PlayerTouchHandler` agar tap/swipe ditangani di level WebView dan tidak diolah ulang oleh player YouTube.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerTouchHandler.kt` (baru)
+  - Penerjemah touch menjadi tap/swipe up/swipe down dengan ambang 120dp dan slop sentuh.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/VideoInfoAndControls.kt`
+  - Dihapus karena tidak dipakai lagi.
+- `android/app/src/main/assets/player.html`
+  - Mengatur `controls=0` dan menghapus `fs` agar tombol/kontrol YouTube tidak ikut tampil.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/MainActivity.kt`
+  - `PlayerScreen` tanpa parameter `onBack`; tombol kembali sistem masih berfungsi.
+- `android/app/src/androidTest/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreenTest.kt`
+  - Ditulis ulang: tap toggle, swipe up/down, batas awal/akhir, tidak ada tombol, error embed, overlay autoplay, lifecycle pause.
+- `android/app/src/androidTest/java/com/henrisusanto/creativeislandhub/ui/player/PlayerTouchHandlerTest.kt` (baru)
+  - Tes logika tap/swipe pada `PlayerTouchHandler`.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`, dan `:app:testDebugUnitTest` lulus. `connectedDebugAndroidTest` tidak dijalankan karena tidak ada device/emulator yang terhubung.
+
+### Halaman utama: lanjutkan video terakhir ditonton
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/data/repository/WatchedVideoStore.kt` (baru)
+  - `WatchedVideo` (`galleryId`, `videoId`) dan interface `WatchedVideoStore`.
+  - `SharedPreferencesWatchedVideoStore` menyimpan video terakhir di SharedPreferences app-private.
+- `AppContainer.kt` / `ui/common/ViewModelProviders.kt`
+  - Menyediakan `watchedVideoStore` dan meneruskannya ke `GalleryViewModel`.
+- `viewmodel/GalleryViewModel.kt`
+  - Membaca video terakhir saat ViewModel dibuat dan mengekspos `lastWatched`.
+  - `recordWatched(galleryId, videoId)` menyimpan ke store sekaligus memperbarui state.
+- `ui/player/PlayerScreen.kt`
+  - Saat playback berstatus `PLAYING`, video yang sedang diputar dicatat lewat `recordWatched`.
+- `ui/gallery/GalleryScreen.kt`
+  - Galeri yang berisi video terakhir ditonton dipindah ke urutan pertama (setelah filter pencarian).
+  - Klik galeri tersebut langsung memutar video terakhir yang ditonton (fallback ke video pertama
+    bila video sudah tidak ada) melalui `onPlayVideo`, tanpa membuka halaman list.
+  - Galeri lain tetap membuka playlist seperti biasa.
+- `MainActivity.kt`
+  - `onPlayVideo` menavigasi langsung ke route `player`.
+- Test
+  - `GalleryViewModelTest`: 2 test baru untuk baca/simpan video terakhir.
+  - `ui/gallery/GalleryLastWatchedTest.kt` (baru): 4 test untuk urutan prioritas, klik langsung putar,
+    klik galeri lain, dan fallback video pertama.
+  - Memperbaiki import yang hilang di `PlayerScreenTest.kt` dan `PlayerViewport.kt` agar androidTest
+    dapat dikompilasi.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:testDebugUnitTest`, dan
+  `:app:compileDebugAndroidTestKotlin` lulus.
+
+### Revisi halaman nonton: navigasi atas kembali, judul di sepertiga bawah, auto-next
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreen.kt`
+  - Menambahkan kembali `TopAppBar` statis di atas player: ikon arrow kembali (deskripsi
+    "Kembali") dan nama galeri, latar hitam, teks putih. Top bar memakai `Scaffold` sehingga
+    selalu terlihat (bukan overlay/immersif).
+  - `PlayerScreen`/`PlayerScreenContent` menerima lagi parameter `onBack`; `MainActivity`
+    meneruskannya ke `popBackStack()` (kembali ke list playlist).
+  - System bar tidak lagi disembunyikan di halaman player, agar top bar terlihat.
+  - Overlay judul digeser dari tepi bawah ke area sepertiga bawah: `bottomGap =
+    screenHeightDp / 5` (padding vertikal 16dp).
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/viewmodel/PlayerViewModel.kt`
+  - Saat state YouTube `ENDED` dan masih ada video berikutnya, otomatis pindah ke video
+    berikutnya (`selectIndex(current + 1)`, autoplay aktif); video terakhir tetap `ENDED`
+    tanpa melompat keluar playlist.
+- Test
+  - `PlayerViewModelTest`: 2 test baru (auto-next saat ENDED; video terakhir tetap di posisi terakhir).
+  - `PlayerScreenTest`: menambah `topBarShowsBackArrowAndGalleryName`; mengubah
+    `playerHasNoPlaybackControls` (arrow kembali kembali ada, kontrol playback tetap tidak ada);
+    pass `onBack`.
+  - `PlayerScreenStateTest`: pass `onBack`.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`,
+  `:app:compileDebugUnitTestKotlin`, `:app:testDebugUnitTest`, dan `:app:assembleDebug` lulus
+  (termasuk 2 test auto-next). `connectedDebugAndroidTest` tidak tuntas: device sempat
+  `INSTALL_FAILED_USER_RESTRICTED` saat terkunci lalu koneksi terputus, sehingga UI/test
+  perangkat belum bisa dijalankan.
+
+### Back dari halaman video selalu ke halaman list video (playlist)
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/navigation/NavRoutes.kt`
+  - Helper baru `navigateBackToPlaylist(navController, galleryId)`: bila playlist galeri itu
+    sudah ada di back stack, pop kembali ke instance tersebut; bila player dibuka langsung dari
+    galeri (pertama kali / terakhir ditonton), buat playlist baru di atas start destination
+    (`gallery -> playlist`). Mengembalikan `false` bila tidak ada yang masuk akal untuk di-pop.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/MainActivity.kt`
+  - `onBack` player kini memakai `navigateBackToPlaylist` (fallback `popBackStack()`), sehingga
+    panah kembali di top bar player selalu mendarat di list video galeri itu, bukan list galeri.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreen.kt`
+  - `BackHandler(enabled = !isFullscreen)` di `PlayerScreenContent` meneruskan tombol back sistem
+    ke `onBack` yang sama (saat fullscreen tetap keluar fullscreen dulu), agar back sistem juga
+    menuju playlist, bukan ikut pop default ke galeri.
+- Test
+  - `PlayerBackNavigationTest` (baru, `createAndroidComposeRule` + NavHost asli): 3 test — panah
+    top bar dari player langsung (galeri -> player) mendarat di playlist dan back berikutnya ke
+    galeri; tombol back sistem dari player langsung juga ke playlist; panah top bar dari player
+    yang dibuka lewat playlist kembali ke instance playlist yang sama.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`,
+  `:app:compileDebugUnitTestKotlin`, dan `:app:testDebugUnitTest` lulus; serta
+  `:app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=...PlayerBackNavigationTest`
+  **3 tes lulus di emulator (test(AVD) - 13)**. Device fisik `25062RN2DY - 16` gagal install
+  (`INSTALL_FAILED_USER_RESTRICTED`, perlu unlock/allow USB install) sehingga build keseluruhan
+  tetap FAILED karena device itu — bukan karena tesnya.
+
+### Galeri pertama kali dibuka: langsung autoplay video pertama
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/data/repository/WatchedVideoStore.kt`
+  - Interface `WatchedVideoStore` ditambah `readOpenedGalleryIds()` dan `markGalleryOpened(galleryId)`.
+  - `SharedPreferencesWatchedVideoStore` menyimpan set id galeri yang pernah dibuka di key
+    `opened_gallery_ids` (di `last_watched_video` preferences yang sama, write best-effort).
+  - Migrasi: galeri yang memuat video terakhir ditonton (`read()?.galleryId`) selalu dianggap
+    sudah pernah dibuka, agar pengguna lama tidak terkejut autoplay lagi.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/viewmodel/GalleryViewModel.kt`
+  - State baru `openedGalleryIds` dibaca dari store saat ViewModel dibuat.
+  - `markGalleryOpened(galleryId)` menandai galeri sebagai sudah dibuka dan mengembalikan
+    `true` hanya pada pembukaan pertama; `recordWatched` kini juga menandai galerinya dibuka.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`
+  - Klik galeri yang belum pernah dibuka (dan punya video) langsung memutar video pertama
+    lewat `onPlayVideo(gallery.id, 0)` tanpa membuka halaman playlist; player yang sudah
+    ada meminta autoplay (`autoplayRequested`/`autoplayOnLoad`) sehingga video langsung putar.
+  - Galeri kosong tetap membuka playlist (fallback `onGalleryClick`), dan galeri yang sudah
+    pernah dibuka tetap membuka playlist seperti sebelumnya. Klik galeri terakhir ditonton
+    kini juga menandai galeri tersebut sebagai sudah dibuka.
+- Test
+  - `GalleryViewModelTest`: 3 test baru (`markGalleryOpened` hanya `true` sekali dan persist,
+    `openedGalleryIds` terpulihkan dari store termasuk galeri terakhir ditonton, dan
+    `recordWatched` menandai galeri dibuka) + fake store diperbarui mengikuti interface baru.
+  - `GalleryLastWatchedTest`: 2 test instrumented baru (`firstTimeGalleryPlaysFirstVideo` —
+    klik galeri yang belum pernah dibuka memutar video pertama dan menandainya dibuka;
+    `firstTimeGalleryWithNoVideosOpensPlaylist` — galeri kosong tetap membuka playlist).
+  - `PlayerViewModelTest`: 1 test baru bahwa bind di indeks 0 meminta autoplay
+    (`autoplayRequested`/`autoplayOnLoad` aktif).
+  - `TestFixtures.kt`: `FakeWatchedVideoStore` mendukung `openedGalleryIds`.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`,
+  `:app:compileDebugUnitTestKotlin`, dan `:app:testDebugUnitTest` lulus. `connectedDebugAndroidTest`
+  tidak dijalankan (tidak ada device/emulator yang dikonfirmasi terhubung).

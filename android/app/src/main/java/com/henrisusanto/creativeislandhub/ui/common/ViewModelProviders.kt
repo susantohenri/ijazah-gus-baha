@@ -10,5 +10,10 @@ import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 fun rememberGalleryViewModel(): GalleryViewModel {
     val context = LocalContext.current
     val app = context.applicationContext as CreativeIslandHubApplication
-    return viewModel(factory = GalleryViewModel.factory(app.container.contentRepository))
+    return viewModel(
+        factory = GalleryViewModel.factory(
+            repository = app.container.contentRepository,
+            watchedVideoStore = app.container.watchedVideoStore,
+        ),
+    )
 }

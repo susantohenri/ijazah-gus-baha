@@ -6,6 +6,8 @@ import android.net.NetworkCapabilities
 import com.henrisusanto.creativeislandhub.data.remote.ContentApi
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.FileContentCache
+import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesWatchedVideoStore
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -52,6 +54,8 @@ class AppContainer(
         cache = FileContentCache(File(context.filesDir, "content-cache.json")),
         networkAvailable = ::isNetworkAvailable,
     )
+
+    val watchedVideoStore: WatchedVideoStore = SharedPreferencesWatchedVideoStore(appContext)
 
     /**
      * Distinguishes a real network load from a response served out of the HTTP cache

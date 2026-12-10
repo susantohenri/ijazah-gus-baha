@@ -6,6 +6,8 @@ import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.data.repository.ContentError
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +39,26 @@ private class FakeContentRepository(
     var result: ContentResult,
 ) : ContentRepository {
     override suspend fun loadContent(): ContentResult = result
+}
+
+private class FakeWatchedVideoStore(
+    var stored: WatchedVideo? = null,
+    openedGalleryIds: Set<String> = emptySet(),
+) : WatchedVideoStore {
+    var openedGalleryIds: MutableSet<String> = openedGalleryIds.toMutableSet()
+
+    override fun read(): WatchedVideo? = stored
+
+    override fun write(video: WatchedVideo) {
+        stored = video
+    }
+
+    override fun readOpenedGalleryIds(): Set<String> =
+        openedGalleryIds + listOfNotNull(stored?.galleryId)
+
+    override fun markGalleryOpened(galleryId: String) {
+        openedGalleryIds.add(galleryId)
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -98,6 +120,90 @@ class GalleryViewModelTest {
 
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value is GalleryUiState.Empty)
+    }
+
+    @Test
+    fun `stored last watched video is exposed`() = runTest(dispatcher) {
+        val watched = WatchedVideo(galleryId = "gallery-one", videoId = "video-one")
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = FakeWatchedVideoStore(watched),
+        )
+
+        advanceUntilIdle()
+        assertEquals(watched, viewModel.lastWatched.value)
+    }
+
+    @Test
+    fun `record watched updates state and persists`() = runTest(dispatcher) {
+        val store = FakeWatchedVideoStore()
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = store,
+        )
+
+        viewModel.recordWatched(galleryId = "gallery-one", videoId = "video-one")
+
+        val expected = WatchedVideo(galleryId = "gallery-one", videoId = "video-one")
+        assertEquals(expected, viewModel.lastWatched.value)
+        assertEquals(expected, store.stored)
+    }
+
+    @Test
+    fun `markGalleryOpened reports first open only once and persists`() = runTest(dispatcher) {
+        val store = FakeWatchedVideoStore()
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = store,
+        )
+
+        assertTrue(viewModel.markGalleryOpened("test-gallery"))
+        assertEquals(setOf("test-gallery"), viewModel.openedGalleryIds.value)
+        assertEquals(setOf("test-gallery"), store.openedGalleryIds)
+
+        assertEquals(false, viewModel.markGalleryOpened("test-gallery"))
+        assertEquals(false, viewModel.markGalleryOpened(""))
+    }
+
+    @Test
+    fun `opened galleries are restored from store`() = runTest(dispatcher) {
+        val store = FakeWatchedVideoStore(
+            stored = WatchedVideo(galleryId = "gallery-one", videoId = "video-one"),
+            openedGalleryIds = setOf("gallery-two"),
+        )
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = store,
+        )
+
+        assertEquals(setOf("gallery-one", "gallery-two"), viewModel.openedGalleryIds.value)
+
+        // Last-watched gallery counts as opened even without an explicit marker.
+        assertEquals(false, viewModel.markGalleryOpened("gallery-one"))
+    }
+
+    @Test
+    fun `record watched also marks its gallery as opened`() = runTest(dispatcher) {
+        val store = FakeWatchedVideoStore()
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = store,
+        )
+
+        viewModel.recordWatched(galleryId = "gallery-one", videoId = "video-one")
+
+        assertEquals(setOf("gallery-one"), viewModel.openedGalleryIds.value)
+        assertEquals(setOf("gallery-one"), store.openedGalleryIds)
     }
 
     @Test

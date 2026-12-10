@@ -228,6 +228,13 @@ class PlayerViewModel(
     }
 
     fun onPlayerStateChange(ytState: Int) {
+        if (ytState == YT_STATE_ENDED) {
+            val state = _uiState.value
+            if (state.hasNext) {
+                selectIndex(state.currentIndex + 1)
+                return
+            }
+        }
         _uiState.update { state ->
             when (ytState) {
                 YT_STATE_PLAYING -> state.copy(

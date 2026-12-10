@@ -5,24 +5,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -34,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
 import com.henrisusanto.creativeislandhub.ui.common.Thumbnail
@@ -46,14 +59,25 @@ import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 @Composable
 fun GalleryScreen(
     onGalleryClick: (String) -> Unit,
+    onPlayVideo: (galleryId: String, videoIndex: Int) -> Unit = { galleryId, _ ->
+        onGalleryClick(galleryId)
+    },
     viewModel: GalleryViewModel = rememberGalleryViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lastWatched by viewModel.lastWatched.collectAsStateWithLifecycle()
+    val openedGalleryIds by viewModel.openedGalleryIds.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = stringResource(R.string.galleries_title)) },
+                title = {
+                    GallerySearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                    )
+                },
             )
         },
     ) { paddingValues ->
@@ -67,11 +91,51 @@ fun GalleryScreen(
                 if (state.isFromCache) {
                     OfflineBanner()
                 }
-                GalleryGrid(
-                    galleries = state.galleries,
-                    onGalleryClick = onGalleryClick,
-                    modifier = Modifier.weight(1f),
-                )
+                val filteredGalleries = remember(state.galleries, query, lastWatched) {
+                    val matching = if (query.isBlank()) {
+                        state.galleries
+                    } else {
+                        state.galleries.filter { gallery ->
+                            gallery.title.contains(query.trim(), ignoreCase = true)
+                        }
+                    }
+                    prioritizeLastWatched(matching, lastWatched)
+                }
+                if (filteredGalleries.isEmpty()) {
+                    EmptyState(
+                        message = stringResource(R.string.gallery_not_found),
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    GalleryGrid(
+                        galleries = filteredGalleries,
+                        onGalleryClick = { gallery ->
+                            val watched = lastWatched
+                            if (watched != null && gallery.id == watched.galleryId) {
+                                val lastWatchedIndex = gallery.videos.indexOfFirst {
+                                    it.id == watched.videoId
+                                }
+                                if (gallery.videos.isNotEmpty()) {
+                                    viewModel.markGalleryOpened(gallery.id)
+                                }
+                                onPlayVideo(
+                                    gallery.id,
+                                    if (lastWatchedIndex >= 0) lastWatchedIndex else 0,
+                                )
+                            } else if (gallery.id !in openedGalleryIds &&
+                                gallery.videos.isNotEmpty()
+                            ) {
+                                // First time opening this gallery: play its first video
+                                // right away (autoplay is requested by the player).
+                                viewModel.markGalleryOpened(gallery.id)
+                                onPlayVideo(gallery.id, 0)
+                            } else {
+                                onGalleryClick(gallery.id)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             GalleryUiState.Empty -> EmptyState(
                 message = stringResource(R.string.empty_galleries),
@@ -87,13 +151,68 @@ fun GalleryScreen(
 }
 
 @Composable
+private fun GallerySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("gallery_search"),
+        placeholder = { Text(text = stringResource(R.string.search_galleries)) },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.clear_search),
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
+/**
+ * Moves the gallery that holds the last watched video to the top while keeping
+ * the relative order of all other galleries stable.
+ */
+private fun prioritizeLastWatched(
+    galleries: List<Gallery>,
+    lastWatched: WatchedVideo?,
+): List<Gallery> {
+    if (lastWatched == null) return galleries
+    val prioritizedIndex = galleries.indexOfFirst { it.id == lastWatched.galleryId }
+    if (prioritizedIndex <= 0) return galleries
+    return buildList(galleries.size) {
+        add(galleries[prioritizedIndex])
+        galleries.forEachIndexed { index, gallery ->
+            if (index != prioritizedIndex) add(gallery)
+        }
+    }
+}
+
+@Composable
 private fun GalleryGrid(
     galleries: List<Gallery>,
-    onGalleryClick: (String) -> Unit,
+    onGalleryClick: (Gallery) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(1),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -102,7 +221,7 @@ private fun GalleryGrid(
         items(galleries, key = { it.id }) { gallery ->
             GalleryCard(
                 gallery = gallery,
-                onClick = { onGalleryClick(gallery.id) },
+                onClick = { onGalleryClick(gallery) },
             )
         }
     }
@@ -119,16 +238,21 @@ private fun GalleryCard(
             .fillMaxWidth()
             .testTag("gallery_card_${gallery.id}"),
     ) {
-        Column {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Thumbnail(
                 model = gallery.effectiveThumbnail,
                 contentDescription = stringResource(
                     R.string.gallery_thumbnail_description,
                     gallery.title,
                 ),
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                modifier = Modifier
+                    .width(120.dp)
+                    .aspectRatio(16f / 9f),
             )
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = gallery.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -169,7 +293,7 @@ private fun OfflineBanner() {
 @Composable
 private fun LoadingGalleries(modifier: Modifier = Modifier) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(1),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -184,14 +308,17 @@ private fun LoadingGalleries(modifier: Modifier = Modifier) {
 @Composable
 private fun GalleryCardSkeleton(modifier: Modifier = Modifier) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
-        Column {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .width(120.dp)
                     .aspectRatio(16f / 9f)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
-            Column(Modifier.padding(12.dp)) {
+            Column(Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.8f)

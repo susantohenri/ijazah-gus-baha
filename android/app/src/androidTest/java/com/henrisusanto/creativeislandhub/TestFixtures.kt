@@ -4,6 +4,8 @@ import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import kotlinx.coroutines.CompletableDeferred
 
 internal fun stateTestGallery(
@@ -34,4 +36,24 @@ internal class DeferredContentRepository : ContentRepository {
     val result = CompletableDeferred<ContentResult>()
 
     override suspend fun loadContent(): ContentResult = result.await()
+}
+
+internal class FakeWatchedVideoStore(
+    var stored: WatchedVideo? = null,
+    openedGalleryIds: Set<String> = emptySet(),
+) : WatchedVideoStore {
+    var openedGalleryIds: MutableSet<String> = openedGalleryIds.toMutableSet()
+
+    override fun read(): WatchedVideo? = stored
+
+    override fun write(video: WatchedVideo) {
+        stored = video
+    }
+
+    override fun readOpenedGalleryIds(): Set<String> =
+        openedGalleryIds + listOfNotNull(stored?.galleryId)
+
+    override fun markGalleryOpened(galleryId: String) {
+        openedGalleryIds.add(galleryId)
+    }
 }
