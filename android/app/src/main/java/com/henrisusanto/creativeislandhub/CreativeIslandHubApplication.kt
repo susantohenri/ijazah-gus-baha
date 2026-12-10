@@ -9,6 +9,9 @@ class CreativeIslandHubApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(contentUrl = BuildConfig.CONTENT_URL)
+        container = AppContainer(
+            context = this,
+            contentUrl = BuildConfig.CONTENT_URL,
+        )
     }
 }

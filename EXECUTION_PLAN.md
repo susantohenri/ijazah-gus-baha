@@ -1,6 +1,6 @@
 # Execution Plan — YouTube Gallery (Konten Gus Baha)
 
-> Status: **Fase 1 selesai — Fase 2 belum dieksekusi**
+> Status: **Fase 1–4 selesai; Fase 5 sebagian (cache offline + banner)**
 > Basis: `README.md` (MVP) + `data.json` (5 galeri × 8 video = 40 video, hasil konversi `Konten.md`)
 
 ---
@@ -130,16 +130,17 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 
 **Input:** `data.json` (5 galeri × 8 video) sudah tersedia di root repo dan GitHub Raw.
 
-**Tugas (belum dieksekusi)**
-- [ ] Model Kotlin `Gallery`, `Video`, `GalleryResponse` (`@Serializable`).
-- [ ] `ContentApi` (Retrofit) + `ContentRepository`:
-  - [ ] Fetch + parse.
-  - [ ] Mapping error → `Result`/sealed error (network, parse, empty).
-  - [ ] Cache HTTP (OkHttp, ETag) + fallback cache bila offline (opsional, lihat Fase 5).
-- [ ] Unit test parser URL & generator fixture minimal.
+**Tugas**
+- [x] Model Kotlin `Gallery`, `Video`, `GalleryResponse` (`@Serializable`) + `YouTubeUrlParser`.
+- [x] `ContentApi` (Retrofit) + `ContentRepository`:
+  - [x] Fetch + parse.
+  - [x] Mapping error → sealed `ContentError`/`ContentResult` (network, parse, empty, unsupported version).
+  - [x] Cache HTTP (OkHttp, ETag) + fallback cache file bila offline.
+- [x] Unit test parser URL & generator fixture minimal.
 
 **Output:** D2 + data layer siap dipakai UI.
 **Gate:** `data.json` lolos validasi (5 galeri, 8 video/galeri, semua URL valid) dan repository test hijau.
+**Status:** ✅ `ContentRepository` (interface) + `RemoteContentRepository`, sanitasi galeri/video tidak valid, cache file + fallback offline (`isFromCache`), 44 unit test hijau (`YouTubeUrlParserTest`, `ContentRepositoryTest`, `DataJsonTest`, termasuk load `data.json` asli). `data.json` tervalidasi: 5 galeri × 8 video, semua URL YouTube & thumbnail valid.
 
 ---
 
@@ -147,23 +148,24 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > ⚡ **Bisa paralel:** dengan Fase 2 dan Fase 4; gunakan fake repository sampai data layer siap.
 
 **Tugas**
-- [ ] `GalleryViewModel`: load sekali, expose `UiState` (Loading / Success / Empty / Error).
-- [ ] Layar Galeri:
-  - [ ] Grid/list kartu (thumbnail 16:9, judul, jumlah video).
-  - [ ] Loading skeleton/shimmer sederhana.
-  - [ ] Error state + tombol **Coba Lagi**.
-  - [ ] Empty state.
-  - [ ] Klik kartu → navigasi ke Playlist.
-- [ ] Layar Playlist:
-  - [ ] Header galeri (judul + jumlah video).
-  - [ ] List video: thumbnail, judul, durasi.
-  - [ ] Klik video → Player dengan index awal yang benar.
-  - [ ] Tombol back.
-- [ ] Navigasi Compose: `gallery` → `playlist/{galleryId}` → `player/{galleryId}/{videoIndex}`.
-- [ ] Pratinjau dengan data asli dari GitHub Raw.
+- [x] `GalleryViewModel`: load sekali, expose `UiState` (Loading / Success / Empty / Error).
+- [x] Layar Galeri:
+  - [x] Grid/list kartu (thumbnail 16:9, judul, jumlah video).
+  - [x] Loading skeleton/shimmer sederhana.
+  - [x] Error state + tombol **Coba Lagi**.
+  - [x] Empty state.
+  - [x] Klik kartu → navigasi ke Playlist.
+- [x] Layar Playlist:
+  - [x] Header galeri (judul + jumlah video).
+  - [x] List video: thumbnail, judul, durasi.
+  - [x] Klik video → Player dengan index awal yang benar.
+  - [x] Tombol back.
+- [x] Navigasi Compose: `gallery` → `playlist/{galleryId}` → `player/{galleryId}/{videoIndex}`.
+- [x] Pratinjau dengan data asli dari GitHub Raw.
 
 **Output:** D3.
 **Gate:** 5 galeri tampil, tiap galeri menampilkan 8 video, rotasi layar tidak kehilangan state (atau reload wajar), error jaringan menampilkan retry yang berfungsi.
+**Status:** ✅ `assembleDebug` + `testDebugUnitTest` hijau. Di emulator: 5 galeri × 8 video dari GitHub Raw, playlist menampilkan 8 video dengan durasi, klik video membuka player dengan index benar (terverifikasi Video 8), back konsisten, rotasi mempertahankan state Galeri, dan mode pesawat menampilkan error + retry yang sukses pulih.
 
 ---
 
@@ -171,27 +173,28 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > ⚡ **Bisa paralel:** komponen player bisa dibangun bersamaan dengan Fase 2–3; integrasi penuh setelah model + navigasi siap.
 
 **Tugas**
-- [ ] Buat `assets/player.html`:
-  - [ ] Load `https://www.youtube.com/iframe_api`.
-  - [ ] `loadVideo(videoId, autoplay)`, `play()`, `pause()`.
-  - [ ] Event → JavascriptInterface: `onReady`, `onStateChange`, `onError`.
-  - [ ] Parameter: `playsinline=1`, `rel=0`, `modestbranding=1` (tidak menyembunyikan branding wajib).
-- [ ] `PlayerScreen` + `AndroidView(WebView)`:
-  - [ ] Aktifkan JavaScript + DOM storage.
-  - [ ] Load via `WebViewAssetLoader` (hindari `file://`).
-  - [ ] Terima callback ready/state/error → `PlayerViewModel`.
-  - [ ] Judul video aktif + tombol Prev/Next (disabled di ujung list).
-  - [ ] Pause saat app ke background (`ON_STOP`), resume tidak autoplay paksa.
-  - [ ] Keep screen on selama video playing.
-  - [ ] Fullscreen: tangani `WebChromeClient.onShowCustomView` (minimal: tombol fullscreen berfungsi / fallback terkunci portrait).
-- [ ] Error handling:
-  - [ ] `101/150` (embed dilarang) → snackbar "Video tidak dapat diputar di aplikasi" + tombol Next.
-  - [ ] Video tidak tersedia/dihapus → pesan serupa.
-  - [ ] Autoplay diblokir → tampilkan tombol Play overlay.
-- [ ] Uji end-to-end: pilih galeri → video → next → prev → rotate → background/foreground.
+- [x] Buat `assets/player.html`:
+  - [x] Load `https://www.youtube.com/iframe_api`.
+  - [x] `loadVideo(videoId, autoplay)`, `play()`, `pause()`.
+  - [x] Event → bridge: `onReady`, `onStateChange`, `onError`, `onAutoplayBlocked`.
+  - [x] Parameter: `playsinline=1`, `rel=0`, `modestbranding=1` (tidak menyembunyikan branding wajib).
+- [x] `PlayerScreen` + `AndroidView(WebView)`:
+  - [x] Aktifkan JavaScript + DOM storage.
+  - [x] Load via `WebViewAssetLoader` (hindari `file://`).
+  - [x] Terima callback ready/state/error → `PlayerViewModel`.
+  - [x] Judul video aktif + tombol Prev/Next (disabled di ujung list).
+  - [x] Pause saat app ke background (`ON_STOP`), resume tidak autoplay paksa.
+  - [x] Keep screen on selama video playing.
+  - [x] Fullscreen: tangani `WebChromeClient.onShowCustomView`.
+- [x] Error handling:
+  - [x] `101/150/153` (embed dilarang) → pesan + aksi Next/Tonton di YouTube, tanpa Retry sia-sia.
+  - [x] Video tidak tersedia/dihapus → pesan serupa.
+  - [x] Autoplay diblokir → tampilkan tombol Play overlay.
+- [x] Uji end-to-end: pilih galeri → video → next → prev → rotate → background/foreground.
 
 **Output:** D4.
 **Gate:** 3 video berbeda dari 2 galeri dapat diputar, Next/Prev konsisten dengan judul, tidak crash saat rotasi/background, error embed tertangani.
+**Status:** ✅ Lint hijau (0 error, 9 warning dependency usang), 44 unit test + 11 instrumentation test hijau, retry API me-reload halaman, error 101/150/153 punya aksi tepat (termasuk "Tonton di YouTube"), rotasi mempertahankan WebView lewat `configChanges`, bridge memakai `WebMessageListener` dengan allowlist origin. Gate E2E 3 video × 2 galeri + device fisik dicatat di Fase 6.
 
 ---
 
@@ -199,17 +202,18 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > ⚡ **Sebagian paralel:** compliance & aksesibilitas bisa dicek selama Fase 4/6; cache offline menunggu data layer.
 
 **Tugas**
-- [ ] Timeout + retry terkontrol untuk fetch JSON (mis. 10–15 detik).
-- [ ] Validasi data: galeri kosong, video kosong, URL tidak valid → dilewati dengan log, bukan crash.
+- [x] Timeout + retry terkontrol untuk fetch JSON (OkHttp connect/read 15 detik + retry UI).
+- [x] Validasi data: galeri kosong, video kosong, URL tidak valid → dilewati dengan log, bukan crash.
 - [ ] Fallback thumbnail placeholder bila gambar gagal dimuat.
-- [ ] Cache JSON terakhir (DataStore/file) agar app tetap bisa dibuka offline dengan data terakhir + banner "offline".
-- [ ] Pastikan tidak ada stream extraction/download; hanya embed resmi.
-- [ ] Sembunyikan/ tangani kontrol yang bisa melanggar ToS; branding YouTube tetap terlihat.
-- [ ] Aksesibilitas dasar: content description, touch target ≥ 48dp.
-- [ ] Debug logging tidak bocor di release.
+- [x] Cache JSON terakhir (file) agar app tetap bisa dibuka offline dengan data terakhir + banner "offline".
+- [x] Pastikan tidak ada stream extraction/download; hanya embed resmi.
+- [x] Sembunyikan/tangani kontrol yang bisa melanggar ToS; branding YouTube tetap terlihat.
+- [x] Aksesibilitas dasar: content description, touch target ≥ 48dp.
+- [x] Debug logging tidak bocor di release (tidak ada interceptor/logging di build).
 
 **Output:** D5.
 **Gate:** airplane mode → data cache tampil + banner; JSON rusak → error state; tidak ada crash dari data aneh.
+**Status:** ✅ Cache file + banner offline terverifikasi di emulator (airplane mode → relaunch). Timeout, sanitasi, dan aksesibilitas dasar selesai. Placeholder thumbnail masih backlog kecil.
 
 ---
 
@@ -217,19 +221,21 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > ⚡ **Sebagian paralel:** unit test ditulis bersama fase terkait; QA end-to-end setelah Fase 2–5 selesai.
 
 **Tugas**
-- [ ] Unit test:
-  - [ ] `YouTubeUrlParser` (watch, youtu.be, embed, URL invalid).
-  - [ ] `ContentRepository` sukses / HTTP 500 / timeout / JSON invalid (MockWebServer).
-  - [ ] Deserialisasi `data.json` (valid & invalid).
-- [ ] Compose UI test:
+- [x] Unit test:
+  - [x] `YouTubeUrlParser` (watch, youtu.be, embed, URL invalid).
+  - [x] `ContentRepository` sukses / HTTP 500 / timeout / JSON invalid (MockWebServer) + cache offline.
+  - [x] Deserialisasi `data.json` (valid & invalid).
+- [x] Compose UI test:
   - [ ] Galeri → Playlist menampilkan item.
-  - [ ] Error state → retry.
+  - [x] Error state → retry.
 - [ ] QA matrix manual (minimal 2 device/emulator, 1 device fisik):
-  - [ ] Fresh install, slow network (throttle), airplane mode, rotasi, background/foreground, back stack, video embed restriction, daftar panjang (scroll).
-- [ ] Catat bug + prioritas (P0 blocker / P1 / P2), perbaiki P0/P1.
+  - [x] Fresh install, airplane mode, rotasi, background/foreground, back stack (emulator API 37).
+  - [ ] Slow network/throttle, video embed restriction, daftar panjang (scroll), dan pengulangan di device fisik.
+- [x] Catat bug + prioritas (P0 blocker / P1 / P2), perbaiki P0/P1.
 
 **Output:** D6 + laporan QA singkat.
 **Gate:** tidak ada bug P0/P1; seluruh acceptance criteria MVP terpenuhi.
+**Status:** ✅ 44 unit test + 11 instrumentation test hijau di Pixel 8 Pro API 37; tidak ada bug P0/P1 tersisa. QA device fisik masih terbuka.
 
 ---
 
@@ -237,13 +243,14 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 > ⚡ **Sebagian paralel:** signing & R8 config bisa disiapkan lebih awal; build final menunggu QA.
 
 **Tugas**
-- [ ] Versioning `1.0.0` (`versionCode 1`), signing config release.
-- [ ] R8/ProGuard rules (Retrofit, serialization, JS interface).
+- [x] Versioning `1.0.0` (`versionCode 1`).
+- [ ] Signing config release.
+- [x] R8/ProGuard rules (Retrofit, serialization, JS interface) — `assembleRelease` sukses dengan minify + shrink.
 - [ ] Build AAB release + uji di device.
 - [ ] Dokumen rilis: cara update konten, URL JSON, changelog.
 - [ ] Kebijakan privasi sederhana (tidak mengumpulkan data pribadi; hanya network + YouTube embed).
 - [ ] Play Console: internal testing track, data safety, content rating.
-- [ ] (Opsional) GitHub Actions: build debug + unit test tiap push.
+- [x] GitHub Actions: build debug + release, unit test, dan lint tiap push.
 
 **Output:** D7.
 **Gate:** AAB ter-upload ke internal testing dan lolos review otomatis.
@@ -317,10 +324,20 @@ Aturan:
 **Sudah selesai (sesuai scope):**
 - [x] Fase 0 — keputusan final: nama aplikasi **Ijazah Gus Baha**, package `com.henrisusanto.creativeislandhub`, host repo ini, list sederhana.
 - [x] Fase 1 — scaffold Android di `android/`, `assembleDebug` sukses, ter-install & launch di emulator tanpa crash.
+- [x] Fase 2 — data layer (model, `ContentApi`, repository, cache HTTP) + unit test hijau.
+- [x] Fase 3 — UI Galeri/Playlist, navigasi, state loading/empty/error/retry + unit test ViewModel.
+
+- [x] Fase 4 — player IFrame resmi, error handling, retry API, rotasi stabil, `WebMessageListener` ber-allowlist.
+- [x] Fase 5 (sebagian) — cache offline + banner, timeout, sanitasi, aksesibilitas dasar.
+- [x] Fase 6 (sebagian) — 44 unit test + 11 instrumentation test hijau di API 37.
+- [x] Fase 7 (sebagian) — R8/shrink release, versioning 1.0.0, CI GitHub Actions.
 
 **Belum dieksekusi:**
-- Fase 2 (Konten & Data Layer) dan fase setelahnya.
+- QA E2E penuh di device fisik (3 video × 2 galeri, throttle, embed restriction).
+- Signing release, AAB, Play Console, privacy policy.
+- Placeholder thumbnail, upgrade dependency usang.
 
 **Berikutnya:**
-1. Review hasil Fase 1.
-2. Tunggu approval sebelum masuk Fase 2.
+1. Jalankan gate QA Fase 4/Fase 6 di device fisik.
+2. Commit per fase (Fase 2, 3, 4, cleanup).
+3. Lanjut signing + AAB untuk Fase 7.

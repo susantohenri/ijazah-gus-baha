@@ -20,6 +20,7 @@ All gallery content is managed remotely. Adding, editing, or removing videos doe
   - Next video
   - Previous video
 - Loading and error states.
+- Offline catalog fallback: the last successful JSON payload is shown with an "offline" banner.
 
 ## Tech Stack
 
@@ -38,21 +39,25 @@ Example:
 
 ```json
 {
+  "version": 1,
+  "updatedAt": "2026-12-09",
   "galleries": [
     {
-      "id": "dangdut-koplo",
-      "title": "Dangdut Koplo",
-      "thumbnail": "https://example.com/thumbnail.jpg",
+      "id": "rezeki-kerja-kehidupan",
+      "title": "Rezeki, Kerja & Kehidupan",
+      "thumbnail": "https://i.ytimg.com/vi/25O9SeZcbJg/hqdefault.jpg",
       "videos": [
         {
-          "id": "video-001",
-          "title": "Video Title 1",
-          "youtubeUrl": "https://www.youtube.com/watch?v=VIDEO_ID_1"
+          "id": "25O9SeZcbJg",
+          "title": "Gus Baha kalau rezeki sudah diatur kenapa harus kerja?",
+          "youtubeUrl": "https://www.youtube.com/watch?v=25O9SeZcbJg",
+          "durationSeconds": 54
         },
         {
-          "id": "video-002",
-          "title": "Video Title 2",
-          "youtubeUrl": "https://www.youtube.com/watch?v=VIDEO_ID_2"
+          "id": "y1qqtzV8oVk",
+          "title": "Kemuliaan Orang yang Bekerja Keras!",
+          "youtubeUrl": "https://www.youtube.com/watch?v=y1qqtzV8oVk",
+          "durationSeconds": 62
         }
       ]
     }
@@ -62,13 +67,17 @@ Example:
 
 ### JSON Responsibilities
 
-| Field | Description |
-|---|---|
-| `id` | Unique gallery identifier |
-| `title` | Gallery title |
-| `thumbnail` | Gallery thumbnail URL |
-| `videos` | List of videos in the gallery |
-| `youtubeUrl` | YouTube video URL |
+| Field | Required | Description |
+|---|---|---|
+| `version` | yes | Schema version. The app rejects versions newer than it supports. |
+| `updatedAt` | no | ISO date for content bookkeeping. |
+| `id` (gallery) | yes | Stable slug. Do not change it when editing the title. |
+| `title` (gallery) | yes | Gallery title. |
+| `thumbnail` (gallery) | no | Gallery thumbnail URL. Falls back to the first video thumbnail. |
+| `videos` | yes | List of videos in the gallery. |
+| `id` (video) | yes | YouTube video ID (11 characters), not an arbitrary slug. |
+| `youtubeUrl` | yes | YouTube watch, `youtu.be`, embed, or shorts URL. |
+| `durationSeconds` | no | Display-only duration; playback does not depend on it. |
 
 ## Application Flow
 
@@ -102,17 +111,44 @@ android/
 
 ## Configuration
 
-Set the GitHub Raw JSON URL in the application configuration.
+Set the GitHub Raw JSON URL in `android/gradle.properties`:
+
+```properties
+CONTENT_URL=https://raw.githubusercontent.com/susantohenri/ijazah-gus-baha/main/data.json
+```
+
+Gradle exposes it as `BuildConfig.CONTENT_URL`:
 
 ```kotlin
-const val CONTENT_URL =
-    "https://raw.githubusercontent.com/susantohenri/ijazah-gus-baha/main/data.json"
+buildConfigField("String", "CONTENT_URL", "\"$contentUrl\"")
 ```
+
+The app always attempts a network load first. When the request fails, the last
+successfully parsed payload is read from app-private storage and shown with an
+offline banner.
+
+## Build & Test
+
+Requirements:
+
+- JDK 17 or 21 (Gradle 8.11.1 does not support JDK 25).
+- Android SDK 36.
+
+```bash
+cd android
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+./gradlew assembleDebug
+./gradlew connectedDebugAndroidTest   # requires a booted device/emulator
+```
+
+CI runs unit tests, lint, and debug/release assembly with JDK 21 on every push
+that touches `android/` or the workflow file.
 
 ## Requirements
 
 - Android device running a supported Android version.
-- Internet connection.
+- Internet connection for fresh content; the last catalog is available offline.
 - Publicly accessible GitHub Raw JSON URL.
 - YouTube video IDs accessible through the official YouTube player.
 
@@ -130,7 +166,7 @@ The application must use an officially supported YouTube playback integration.
 
 - User accounts and authentication.
 - Favorites and watch history.
-- Offline playback.
+- Offline video playback (the catalog JSON is cached, but videos still need a connection).
 - Background audio playback.
 - Push notifications.
 - Advertising and monetization.

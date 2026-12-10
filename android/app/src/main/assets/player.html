@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            overflow: hidden;
+        }
+        #player {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="player"></div>
+
+    <script>
+        var API_LOAD_TIMEOUT_MS = 10000;
+        var player = null;
+        var apiReady = false;
+        var playerReady = false;
+        var pendingVideo = null;
+        var activeVideoId = null;
+        var apiTimeoutId = setTimeout(function () {
+            if (!apiReady) {
+                notifyApiLoadError();
+            }
+        }, API_LOAD_TIMEOUT_MS);
+
+        function bridge() {
+            return window.AndroidPlayer || null;
+        }
+
+        function send(type, payload) {
+            var b = bridge();
+            if (!b) return;
+
+            // WebViewCompat.addWebMessageListener path.
+            if (typeof b.postMessage === "function") {
+                var message = { type: type };
+                if (payload) {
+                    for (var key in payload) {
+                        if (Object.prototype.hasOwnProperty.call(payload, key)) {
+                            message[key] = payload[key];
+                        }
+                    }
+                }
+                b.postMessage(JSON.stringify(message));
+                return;
+            }
+
+            // Legacy addJavascriptInterface fallback for old WebView versions.
+            try {
+                if (type === "ready" && typeof b.onReady === "function") {
+                    b.onReady();
+                } else if (type === "state" && typeof b.onStateChange === "function") {
+                    b.onStateChange(payload.state);
+                } else if (type === "error" && typeof b.onError === "function") {
+                    b.onError(payload.code);
+                } else if (type === "autoplayBlocked" && typeof b.onAutoplayBlocked === "function") {
+                    b.onAutoplayBlocked();
+                }
+            } catch (e) {
+                // The WebView may be tearing down; nothing useful to do here.
+            }
+        }
+
+        function notifyApiLoadError() {
+            if (apiTimeoutId) {
+                clearTimeout(apiTimeoutId);
+                apiTimeoutId = null;
+            }
+            send("error", { code: -1 });
+        }
+
+        function onYouTubeIframeAPIReady() {
+            apiReady = true;
+            if (apiTimeoutId) {
+                clearTimeout(apiTimeoutId);
+                apiTimeoutId = null;
+            }
+            if (pendingVideo && !player) {
+                createPlayer(pendingVideo.videoId, pendingVideo.autoplay);
+            }
+        }
+
+        function createPlayer(videoId, autoplay) {
+            activeVideoId = videoId;
+            try {
+                player = new YT.Player("player", {
+                    width: "100%",
+                    height: "100%",
+                    videoId: videoId,
+                    playerVars: {
+                        autoplay: autoplay ? 1 : 0,
+                        playsinline: 1,
+                        rel: 0,
+                        modestbranding: 1,
+                        enablejsapi: 1,
+                        fs: 1,
+                        origin: window.location.origin
+                    },
+                    events: {
+                        onReady: handlePlayerReady,
+                        onStateChange: handleStateChange,
+                        onError: handlePlayerError,
+                        onAutoplayBlocked: handleAutoplayBlocked
+                    }
+                });
+            } catch (e) {
+                player = null;
+                notifyApiLoadError();
+            }
+        }
+
+        function handlePlayerReady() {
+            playerReady = true;
+            send("ready");
+            if (pendingVideo && pendingVideo.videoId !== activeVideoId) {
+                applyVideo(pendingVideo.videoId, pendingVideo.autoplay);
+            } else if (pendingVideo && !pendingVideo.autoplay) {
+                try {
+                    player.pauseVideo();
+                } catch (e) {}
+            }
+        }
+
+        function handleStateChange(event) {
+            send("state", { state: event.data });
+        }
+
+        function handlePlayerError(event) {
+            var code = event && typeof event.data === "number" ? event.data : -1;
+            send("error", { code: code });
+        }
+
+        function handleAutoplayBlocked() {
+            send("autoplayBlocked");
+        }
+
+        function applyVideo(videoId, autoplay) {
+            activeVideoId = videoId;
+            if (autoplay) {
+                player.loadVideoById(videoId);
+            } else {
+                player.cueVideoById(videoId);
+            }
+        }
+
+        function loadVideo(videoId, autoplay) {
+            if (!videoId) return;
+            var shouldAutoplay = !!autoplay;
+            pendingVideo = { videoId: videoId, autoplay: shouldAutoplay };
+
+            if (playerReady && player) {
+                applyVideo(videoId, shouldAutoplay);
+            } else if (apiReady && !player) {
+                createPlayer(videoId, shouldAutoplay);
+            }
+        }
+
+        function play() {
+            if (pendingVideo) {
+                pendingVideo.autoplay = true;
+            }
+            if (playerReady && player) {
+                player.playVideo();
+            }
+        }
+
+        function pause() {
+            if (pendingVideo) {
+                pendingVideo.autoplay = false;
+            }
+            if (playerReady && player) {
+                player.pauseVideo();
+            }
+        }
+    </script>
+    <script src="https://www.youtube.com/iframe_api" onerror="notifyApiLoadError()"></script>
+</body>
+</html>
