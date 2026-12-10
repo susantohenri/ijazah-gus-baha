@@ -258,7 +258,6 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 - [ ] Dokumen rilis: cara update konten, URL JSON, changelog.
 - [ ] Kebijakan privasi sederhana (tidak mengumpulkan data pribadi; hanya network + YouTube embed).
 - [ ] Play Console: internal testing track, data safety, content rating.
-- [x] GitHub Actions: build debug + release, unit test, dan lint tiap push.
 
 **Output:** D7.
 **Gate:** AAB ter-upload ke internal testing dan lolos review otomatis.

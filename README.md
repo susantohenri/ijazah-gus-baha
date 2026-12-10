@@ -142,9 +142,6 @@ cd android
 ./gradlew connectedDebugAndroidTest   # requires a booted device/emulator
 ```
 
-CI runs unit tests, lint, and debug/release assembly with JDK 21 on every push
-that touches `android/` or the workflow file.
-
 ## Requirements
 
 - Android device running a supported Android version.
