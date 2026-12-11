@@ -132,8 +132,8 @@ internal fun PlayerViewport(
 /**
  * Full-screen tap/drag layer above the video surface.
  *
- * Tap toggles play/pause. A vertical swipe up goes to the previous video and
- * a swipe down goes to the next one. The gesture layer also keeps the embedded
+ * Tap toggles play/pause. A vertical swipe up goes to the next video and
+ * a swipe down goes to the previous one. The gesture layer also keeps the embedded
  * player from handling taps itself.
  */
 @Composable

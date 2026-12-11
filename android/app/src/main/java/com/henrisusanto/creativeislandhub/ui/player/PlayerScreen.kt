@@ -256,8 +256,8 @@ fun PlayerScreenContent(
                 onTap = {
                     if (uiState.isPlaying) playerViewModel.pause() else playerViewModel.play()
                 },
-                onSwipeUp = playerViewModel::previous,
-                onSwipeDown = playerViewModel::next,
+                onSwipeUp = playerViewModel::next,
+                onSwipeDown = playerViewModel::previous,
                 onWatchOnYouTube = onWatchOnYouTube,
                 onShowCustomView = { viewFromChrome, callback ->
                     customView = viewFromChrome

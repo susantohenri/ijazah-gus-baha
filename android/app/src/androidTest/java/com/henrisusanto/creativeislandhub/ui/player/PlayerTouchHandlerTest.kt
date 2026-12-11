@@ -8,8 +8,8 @@ class PlayerTouchHandlerTest {
 
     private fun handler(events: MutableList<String>) = PlayerTouchHandler(
         onTap = { events += "tap" },
-        onSwipeUp = { events += "previous" },
-        onSwipeDown = { events += "next" },
+        onSwipeUp = { events += "next" },
+        onSwipeDown = { events += "previous" },
         touchSlop = 8f,
         swipeThreshold = 100f,
     )
@@ -40,7 +40,7 @@ class PlayerTouchHandlerTest {
     }
 
     @Test
-    fun swipeUpTriggersPrevious() {
+    fun swipeUpTriggersNext() {
         val events = mutableListOf<String>()
         val handler = handler(events)
 
@@ -48,11 +48,11 @@ class PlayerTouchHandlerTest {
         touch(handler, move(100f, 300f))
         touch(handler, up(100f, 300f))
 
-        assertEquals(listOf("previous"), events)
+        assertEquals(listOf("next"), events)
     }
 
     @Test
-    fun swipeDownTriggersNext() {
+    fun swipeDownTriggersPrevious() {
         val events = mutableListOf<String>()
         val handler = handler(events)
 
@@ -60,7 +60,7 @@ class PlayerTouchHandlerTest {
         touch(handler, move(100f, 500f))
         touch(handler, up(100f, 500f))
 
-        assertEquals(listOf("next"), events)
+        assertEquals(listOf("previous"), events)
     }
 
     @Test

@@ -109,14 +109,14 @@ class PlayerScreenTest {
     }
 
     @Test
-    fun swipeUpGoesPreviousAndSwipeDownGoesNext() {
+    fun swipeUpGoesNextAndSwipeDownGoesPrevious() {
         val viewModel = PlayerViewModel()
         setPlayer(viewModel, initialIndex = 1)
         waitUntilVideoShown("Gus Baha Video Dua")
 
         composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
-        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 0 }
-        composeRule.onNodeWithText("Gus Baha Video Satu").assertIsDisplayed()
+        composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 2 }
+        composeRule.onNodeWithText("Gus Baha Video Tiga").assertIsDisplayed()
 
         composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
@@ -129,10 +129,10 @@ class PlayerScreenTest {
         setPlayer(viewModel, initialIndex = 0)
         waitUntilVideoShown("Gus Baha Video Satu")
 
-        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 0 }
 
-        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
     }
 
@@ -158,7 +158,7 @@ class PlayerScreenTest {
     }
 
     @Test
-    fun embedErrorShowsMessageAndSwipeDownSkipsToNext() {
+    fun embedErrorShowsMessageAndSwipeUpSkipsToNext() {
         val viewModel = PlayerViewModel()
         setPlayer(viewModel)
 
@@ -170,7 +170,7 @@ class PlayerScreenTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeDown() }
+        composeRule.onNodeWithTag("player_gesture_surface").performTouchInput { swipeUp() }
         composeRule.waitUntil(5_000) { viewModel.uiState.value.currentIndex == 1 }
         composeRule.onNodeWithText("Gus Baha Video Dua").assertIsDisplayed()
     }

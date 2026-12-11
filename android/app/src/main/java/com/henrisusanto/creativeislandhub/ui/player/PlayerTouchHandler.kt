@@ -8,7 +8,7 @@ import kotlin.math.abs
  *
  * The handler consumes every event it sees so the embedded player never gets a
  * chance to toggle playback itself. A vertical swipe larger than [swipeThreshold]
- * goes to the previous (up) or next (down) video; anything that stays within
+ * goes to the next (up) or previous (down) video; anything that stays within
  * [touchSlop] is a tap.
  */
 internal class PlayerTouchHandler(
