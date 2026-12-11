@@ -74,6 +74,8 @@ class GalleryPlaylistFlowTest {
                             onGalleryClick = { galleryId ->
                                 navController.navigate(NavRoutes.playlist(galleryId))
                             },
+                            // Playing is not part of this flow; the list button is used.
+                            onPlayVideo = { _, _ -> },
                             viewModel = viewModel,
                         )
                     }
@@ -121,7 +123,7 @@ class GalleryPlaylistFlowTest {
 
         waitUntilAllGalleriesAreDisplayed(galleries)
 
-        composeRule.onNodeWithTag("gallery_card_gallery-1").performClick()
+        composeRule.onNodeWithTag("gallery_list_gallery-1").performClick()
 
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Galeri 1").fetchSemanticsNodes().isNotEmpty() &&
@@ -225,7 +227,7 @@ class GalleryPlaylistFlowTest {
             composeRule.onAllNodesWithTag("gallery_card_long").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithTag("gallery_card_long").performClick()
+        composeRule.onNodeWithTag("gallery_list_long").performClick()
 
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("50 video").fetchSemanticsNodes().isNotEmpty()

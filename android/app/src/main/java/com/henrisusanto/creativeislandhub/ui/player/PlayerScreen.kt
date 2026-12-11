@@ -8,21 +8,25 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +54,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.Video
+import com.henrisusanto.creativeislandhub.data.repository.BookmarkedVideo
+import com.henrisusanto.creativeislandhub.ui.bookmark.resolveBookmarks
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
 import com.henrisusanto.creativeislandhub.ui.common.LoadingState
@@ -58,6 +65,7 @@ import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerEffect
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerPlaybackState
+import com.henrisusanto.creativeislandhub.viewmodel.PlayerQueueItem
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerUiState
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerViewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -67,15 +75,26 @@ fun PlayerScreen(
     galleryId: String,
     videoIndex: Int,
     onBack: () -> Unit,
+    fromBookmarks: Boolean = false,
     galleryViewModel: GalleryViewModel = rememberGalleryViewModel(),
     playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
+    playerContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val galleryUiState by galleryViewModel.uiState.collectAsStateWithLifecycle()
-    val gallery = (galleryUiState as? GalleryUiState.Success)?.galleries?.firstOrNull {
-        it.id == galleryId
-    }
+    val bookmarks by galleryViewModel.bookmarks.collectAsStateWithLifecycle()
+    val galleries = (galleryUiState as? GalleryUiState.Success)?.galleries
 
-    if (gallery != null) {
+    if (galleries != null) {
+        val gallery = galleries.firstOrNull { it.id == galleryId }
+        if (gallery == null) {
+            PlayerScreenBackground {
+                EmptyState(
+                    message = stringResource(R.string.video_not_found),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            return
+        }
         if (gallery.videos.isEmpty()) {
             PlayerScreenBackground {
                 EmptyState(
@@ -83,20 +102,69 @@ fun PlayerScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-        } else {
-            PlayerScreenContent(
-                gallery = gallery,
-                initialIndex = videoIndex,
-                onBack = onBack,
-                playerViewModel = playerViewModel,
-                onVideoPlaying = { video ->
-                    galleryViewModel.recordWatched(gallery.id, video.id)
-                },
-                onVideoCompleted = { galleryId, videoId ->
-                    galleryViewModel.recordVideoCompleted(galleryId, videoId)
-                },
-            )
+            return
         }
+
+        val queue: List<PlayerQueueItem>
+        val initialIndex: Int
+        val queueKey: String
+        if (fromBookmarks) {
+            // Favorit queue: every playable bookmark in "newest saved first"
+            // order, possibly across galleries. Playback stops at the end.
+            //
+            // The list is frozen when the player opens, so removing a bookmark
+            // does not drop the video that is playing now from the queue.
+            val initialBookmarks = remember(galleryId, videoIndex) { bookmarks }
+            queue = resolveBookmarks(initialBookmarks, galleries).map { item ->
+                PlayerQueueItem(
+                    galleryId = item.galleryId,
+                    galleryTitle = item.galleryTitle,
+                    video = item.video,
+                )
+            }
+            val startVideoId = gallery.videos.getOrNull(videoIndex)?.id
+            initialIndex = queue.indexOfFirst {
+                it.galleryId == galleryId && it.video.id == startVideoId
+            }
+            queueKey = PlayerViewModel.BOOKMARKS_QUEUE_KEY
+        } else {
+            queue = gallery.videos.map { video ->
+                PlayerQueueItem(
+                    galleryId = gallery.id,
+                    galleryTitle = gallery.title,
+                    video = video,
+                )
+            }
+            initialIndex = videoIndex
+            queueKey = PlayerViewModel.galleryQueueKey(gallery.id)
+        }
+
+        if (initialIndex < 0 || queue.isEmpty()) {
+            PlayerScreenBackground {
+                EmptyState(
+                    message = stringResource(R.string.video_not_found),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            return
+        }
+
+        PlayerScreenContent(
+            queue = queue,
+            initialIndex = initialIndex,
+            queueKey = queueKey,
+            onBack = onBack,
+            playerViewModel = playerViewModel,
+            onVideoPlaying = { playedGalleryId, video ->
+                galleryViewModel.recordWatched(playedGalleryId, video.id)
+            },
+            onVideoCompleted = { completedGalleryId, videoId ->
+                galleryViewModel.recordVideoCompleted(completedGalleryId, videoId)
+            },
+            bookmarks = bookmarks,
+            onToggleBookmark = galleryViewModel::toggleBookmark,
+            playerContent = playerContent,
+        )
         return
     }
 
@@ -132,7 +200,7 @@ private fun PlayerScreenBackground(content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Plays the videos of one gallery, starting at [initialIndex]. */
 @Composable
 fun PlayerScreenContent(
     gallery: Gallery,
@@ -143,11 +211,48 @@ fun PlayerScreenContent(
     onVideoCompleted: (galleryId: String, videoId: String) -> Unit = { _, _ -> },
     playerContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
+    PlayerScreenContent(
+        queue = gallery.videos.map { video ->
+            PlayerQueueItem(
+                galleryId = gallery.id,
+                galleryTitle = gallery.title,
+                video = video,
+            )
+        },
+        initialIndex = initialIndex,
+        queueKey = PlayerViewModel.galleryQueueKey(gallery.id),
+        onBack = onBack,
+        playerViewModel = playerViewModel,
+        onVideoPlaying = { _, video -> onVideoPlaying(video) },
+        onVideoCompleted = onVideoCompleted,
+        playerContent = playerContent,
+    )
+}
+
+/** Plays [queue] starting at [initialIndex]. The queue may span galleries. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlayerScreenContent(
+    queue: List<PlayerQueueItem>,
+    initialIndex: Int,
+    queueKey: String,
+    onBack: () -> Unit,
+    playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
+    onVideoPlaying: (galleryId: String, video: Video) -> Unit = { _, _ -> },
+    onVideoCompleted: (galleryId: String, videoId: String) -> Unit = { _, _ -> },
+    bookmarks: List<BookmarkedVideo> = emptyList(),
+    onToggleBookmark: (galleryId: String, videoId: String) -> Unit = { _, _ -> },
+    playerContent: (@Composable (Modifier) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(gallery, initialIndex) {
-        playerViewModel.bindPlaylist(gallery, initialIndex)
+    LaunchedEffect(queueKey, initialIndex, queue) {
+        playerViewModel.bindQueue(
+            queue = queue,
+            initialIndex = initialIndex,
+            queueKey = queueKey,
+        )
     }
 
     val uiState by playerViewModel.uiState.collectAsStateWithLifecycle()
@@ -160,7 +265,7 @@ fun PlayerScreenContent(
             video.id != recordedVideoId
         ) {
             recordedVideoId = video.id
-            onVideoPlaying(video)
+            onVideoPlaying(uiState.galleryId, video)
         }
     }
 
@@ -181,9 +286,9 @@ fun PlayerScreenContent(
         exitFullscreen()
     }
 
-    // System back must follow the same rule as the top-bar arrow: out of the
+    // System back follows the same rule as the top-bar arrow: out of the
     // fullscreen player there is nothing more to consume, so hand the press to
-    // the caller (MainActivity navigates to the playlist of this gallery).
+    // the caller, which returns to the screen that opened the player.
     BackHandler(enabled = !isFullscreen) {
         onBack()
     }
@@ -221,7 +326,7 @@ fun PlayerScreenContent(
             TopAppBar(
                 title = {
                     Text(
-                        text = gallery.title,
+                        text = uiState.galleryTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         color = Color.White,
@@ -279,7 +384,20 @@ fun PlayerScreenContent(
                 playerContent = playerContent,
             )
 
-            PlayerTitleOverlay(uiState = uiState)
+            val currentVideo = uiState.currentVideo
+            PlayerTitleOverlay(
+                uiState = uiState,
+                isBookmarked = currentVideo != null && bookmarks.any { bookmark ->
+                    bookmark.galleryId == uiState.galleryId &&
+                        bookmark.videoId == currentVideo.id
+                },
+                onToggleBookmark = {
+                    val video = uiState.currentVideo
+                    if (video != null) {
+                        onToggleBookmark(uiState.galleryId, video.id)
+                    }
+                },
+            )
         }
     }
 
@@ -302,7 +420,11 @@ fun PlayerScreenContent(
 }
 
 @Composable
-private fun PlayerTitleOverlay(uiState: PlayerUiState) {
+private fun PlayerTitleOverlay(
+    uiState: PlayerUiState,
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+) {
     val video = uiState.currentVideo ?: return
     // Diletakkan di area sepertiga bawah layar, bukan di tepi bawah.
     val bottomGap = (LocalConfiguration.current.screenHeightDp / 5).dp
@@ -325,14 +447,38 @@ private fun PlayerTitleOverlay(uiState: PlayerUiState) {
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = video.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = video.title,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.size(8.dp))
+                IconButton(
+                    onClick = onToggleBookmark,
+                    modifier = Modifier.testTag("player_bookmark_toggle"),
+                ) {
+                    Icon(
+                        imageVector = if (isBookmarked) {
+                            Icons.Filled.Bookmark
+                        } else {
+                            Icons.Outlined.BookmarkBorder
+                        },
+                        contentDescription = stringResource(
+                            if (isBookmarked) {
+                                R.string.remove_bookmark
+                            } else {
+                                R.string.add_bookmark
+                            },
+                        ),
+                        tint = Color.White,
+                    )
+                }
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(

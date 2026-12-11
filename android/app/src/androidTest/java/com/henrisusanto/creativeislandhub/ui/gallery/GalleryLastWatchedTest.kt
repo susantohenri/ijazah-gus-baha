@@ -97,41 +97,81 @@ class GalleryLastWatchedTest {
     }
 
     @Test
-    fun clickingOtherGalleryStillOpensPlaylist() {
+    fun clickingOtherGalleryPlaysItsFirstVideo() {
+        var played: Pair<String, Int>? = null
         var clicked: String? = null
         setGallery(
             store = FakeWatchedVideoStore(WatchedVideo("gallery-two", "video1")),
             onGalleryClick = { clicked = it },
+            onPlayVideo = { galleryId, videoIndex -> played = galleryId to videoIndex },
         )
 
         composeRule.onNodeWithTag("gallery_card_gallery-zero").performClick()
 
         composeRule.runOnIdle {
-            assertEquals("gallery-zero", clicked)
+            assertEquals("gallery-zero" to 0, played)
+            assertNull(clicked)
         }
     }
 
     @Test
-    fun firstTimeGalleryPlaysFirstVideo() {
+    fun clickingTheSameGalleryTwiceAlwaysPlaysTheSameVideo() {
         var played: Pair<String, Int>? = null
         var clicked: String? = null
-        val store = FakeWatchedVideoStore(
-            stored = WatchedVideo("gallery-two", "video1"),
-            openedGalleryIds = setOf("gallery-two"),
-        )
         setGallery(
-            store = store,
+            store = FakeWatchedVideoStore(WatchedVideo("gallery-two", "video1")),
             onGalleryClick = { clicked = it },
             onPlayVideo = { galleryId, videoIndex -> played = galleryId to videoIndex },
         )
 
         // gallery-zero has never been opened.
         composeRule.onNodeWithTag("gallery_card_gallery-zero").performClick()
+        composeRule.runOnIdle { assertEquals("gallery-zero" to 0, played) }
 
+        composeRule.onNodeWithTag("gallery_card_gallery-zero").performClick()
         composeRule.runOnIdle {
             assertEquals("gallery-zero" to 0, played)
             assertNull(clicked)
-            assertTrue("gallery-zero" in store.openedGalleryIds)
+        }
+    }
+
+    @Test
+    fun listButtonOpensPlaylistWithoutPlaying() {
+        var played: Pair<String, Int>? = null
+        var clicked: String? = null
+        setGallery(
+            store = FakeWatchedVideoStore(WatchedVideo("gallery-two", "video1")),
+            onGalleryClick = { clicked = it },
+            onPlayVideo = { galleryId, videoIndex -> played = galleryId to videoIndex },
+        )
+
+        composeRule.onNodeWithTag("gallery_list_gallery-zero").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals("gallery-zero", clicked)
+            assertNull(played)
+        }
+    }
+
+    @Test
+    fun everyGalleryResumesItsOwnLastVideo() {
+        val played = mutableListOf<Pair<String, Int>>()
+        setGallery(
+            store = FakeWatchedVideoStore(
+                stored = WatchedVideo("gallery-two", "video1"),
+                initialWatchedByGallery = mapOf(
+                    "gallery-zero" to WatchedVideo("gallery-zero", "video1"),
+                    "gallery-two" to WatchedVideo("gallery-two", "video1"),
+                ),
+            ),
+            onPlayVideo = { galleryId, videoIndex -> played += galleryId to videoIndex },
+        )
+
+        composeRule.onNodeWithTag("gallery_card_gallery-zero").performClick()
+        composeRule.onNodeWithTag("gallery_card_gallery-two").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(listOf("gallery-zero" to 1, "gallery-two" to 1), played)
         }
     }
 

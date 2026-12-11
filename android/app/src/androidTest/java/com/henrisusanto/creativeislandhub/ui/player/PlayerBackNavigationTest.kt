@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -17,10 +16,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.henrisusanto.creativeislandhub.FakeContentRepository
+import com.henrisusanto.creativeislandhub.FakeWatchedVideoStore
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.GalleryResponse
 import com.henrisusanto.creativeislandhub.data.model.Video
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
+import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
 import com.henrisusanto.creativeislandhub.ui.gallery.GalleryScreen
 import com.henrisusanto.creativeislandhub.ui.navigation.NavRoutes
 import com.henrisusanto.creativeislandhub.ui.playlist.PlaylistScreen
@@ -30,9 +31,9 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Verifies that leaving the player - via the top-bar back arrow or the system
- * back - always lands on the video list (playlist) of that gallery, never on
- * the gallery list.
+ * Leaving the player - via the top-bar back arrow or the system back - returns
+ * to the video list of the gallery being played. A player opened from Favorit
+ * returns to Favorit instead.
  */
 class PlayerBackNavigationTest {
 
@@ -58,11 +59,12 @@ class PlayerBackNavigationTest {
         ),
     )
 
-    private fun setApp() {
+    private fun setApp(store: FakeWatchedVideoStore = FakeWatchedVideoStore()) {
         val viewModel = GalleryViewModel(
-            FakeContentRepository(
+            repository = FakeContentRepository(
                 ContentResult.Success(GalleryResponse(galleries = listOf(gallery))),
             ),
+            watchedVideoStore = store,
         )
 
         composeRule.setContent {
@@ -112,6 +114,10 @@ class PlayerBackNavigationTest {
                         arguments = listOf(
                             navArgument("galleryId") { type = NavType.StringType },
                             navArgument("videoIndex") { type = NavType.IntType },
+                            navArgument(NavRoutes.ARG_SOURCE) {
+                                type = NavType.StringType
+                                defaultValue = NavRoutes.SOURCE_GALLERY
+                            },
                         ),
                     ) { backStackEntry ->
                         val galleryId = Uri.decode(
@@ -119,11 +125,17 @@ class PlayerBackNavigationTest {
                         )
                         val videoIndex =
                             backStackEntry.arguments?.getInt("videoIndex") ?: 0
-                        PlayerScreenContent(
-                            gallery = gallery,
-                            initialIndex = videoIndex,
+                        PlayerScreen(
+                            galleryId = galleryId,
+                            videoIndex = videoIndex,
                             onBack = {
-                                if (!NavRoutes.navigateBackToPlaylist(
+                                val source = backStackEntry.arguments
+                                    ?.getString(NavRoutes.ARG_SOURCE)
+                                    ?: NavRoutes.SOURCE_GALLERY
+                                if (source == NavRoutes.SOURCE_BOOKMARKS) {
+                                    navController.popBackStack()
+                                } else if (
+                                    !NavRoutes.navigateBackToPlaylist(
                                         navController,
                                         galleryId,
                                     )
@@ -131,6 +143,7 @@ class PlayerBackNavigationTest {
                                     navController.popBackStack()
                                 }
                             },
+                            galleryViewModel = viewModel,
                             playerContent = { modifier -> Box(modifier) },
                         )
                     }
@@ -150,9 +163,18 @@ class PlayerBackNavigationTest {
         // gallery-one has never been opened, so the first click plays video 1.
         composeRule.onNodeWithTag("gallery_card_gallery-one").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("Galeri Satu").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("Video 1 dari 2").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Video 1 dari 2").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    private fun assertGalleryShown() {
+        composeRule.waitUntil(5_000) {
+            composeRule
+                .onAllNodesWithTag("gallery_card_gallery-one")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag("gallery_card_gallery-one").assertIsDisplayed()
     }
 
     private fun assertPlaylistShown() {
@@ -160,6 +182,12 @@ class PlayerBackNavigationTest {
             composeRule.onAllNodesWithTag("playlist_list").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("playlist_list").assertIsDisplayed()
+    }
+
+    private fun pressSystemBack() {
+        composeRule.activity.runOnUiThread {
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
     }
 
     @Test
@@ -171,15 +199,6 @@ class PlayerBackNavigationTest {
 
         assertPlaylistShown()
         composeRule.onNodeWithTag("gallery_card_gallery-one").assertDoesNotExist()
-
-        // And from the playlist, back returns to the gallery list as usual.
-        composeRule.onNodeWithContentDescription("Kembali").performClick()
-        composeRule.waitUntil(5_000) {
-            composeRule
-                .onAllNodesWithTag("gallery_card_gallery-one")
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
     }
 
     @Test
@@ -187,23 +206,50 @@ class PlayerBackNavigationTest {
         setApp()
         openPlayerDirectlyFromGallery()
 
-        composeRule.activity.runOnUiThread {
-            composeRule.activity.onBackPressedDispatcher.onBackPressed()
-        }
+        pressSystemBack()
 
         assertPlaylistShown()
         composeRule.onNodeWithTag("gallery_card_gallery-one").assertDoesNotExist()
     }
 
     @Test
-    fun topBarBackFromPlaylistPlayerGoesToVideoList() {
+    fun backFromLastWatchedDirectPlayerGoesToVideoList() {
+        setApp(
+            store = FakeWatchedVideoStore(
+                stored = WatchedVideo("gallery-one", "video1"),
+            ),
+        )
+
+        composeRule.onNodeWithTag("gallery_card_gallery-one").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Video 2 dari 2").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
+
+        assertPlaylistShown()
+        composeRule.onNodeWithTag("gallery_card_gallery-one").assertDoesNotExist()
+    }
+
+    @Test
+    fun secondBackFromVideoListGoesToGallery() {
+        setApp()
+        openPlayerDirectlyFromGallery()
+
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
+        assertPlaylistShown()
+
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
+
+        assertGalleryShown()
+        composeRule.onNodeWithTag("playlist_list").assertDoesNotExist()
+    }
+
+    @Test
+    fun backFromPlaylistPlayerGoesToPlaylist() {
         setApp()
 
-        // First click plays directly (first open). Back lands on the playlist,
-        // which is now on the back stack. From there open a video the regular
-        // way and press back again: it must return to that playlist instance.
-        openPlayerDirectlyFromGallery()
-        composeRule.onNodeWithContentDescription("Kembali").performClick()
+        composeRule.onNodeWithTag("gallery_list_gallery-one").performClick()
         assertPlaylistShown()
 
         composeRule.onNodeWithTag("playlist_video_video0").performClick()

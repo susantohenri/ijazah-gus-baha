@@ -63,9 +63,22 @@ sealed interface PlayerEffect {
     ) : PlayerEffect
 }
 
+/**
+ * One entry of the playback queue. The queue can span galleries (Favorit), so
+ * every entry keeps the gallery it belongs to.
+ */
+data class PlayerQueueItem(
+    val galleryId: String,
+    val galleryTitle: String,
+    val video: Video,
+)
+
 data class PlayerUiState(
     val galleryId: String = "",
     val galleryTitle: String = "",
+    val queueKey: String = "",
+    val queueGalleryIds: List<String> = emptyList(),
+    val queueGalleryTitles: List<String> = emptyList(),
     val videos: List<Video> = emptyList(),
     val currentIndex: Int = 0,
     val loadToken: Long = 0L,
@@ -115,18 +128,43 @@ class PlayerViewModel(
     private var actionCounter = 0L
 
     fun bindPlaylist(gallery: Gallery, initialIndex: Int) {
+        bindQueue(
+            queue = gallery.videos.map { video ->
+                PlayerQueueItem(
+                    galleryId = gallery.id,
+                    galleryTitle = gallery.title,
+                    video = video,
+                )
+            },
+            initialIndex = initialIndex,
+            queueKey = galleryQueueKey(gallery.id),
+        )
+    }
+
+    /**
+     * Binds the queue that the player walks through, together with the entry to
+     * start at. Calling it again with the same [queueKey] keeps the current
+     * position, so recomposition does not restart playback.
+     */
+    fun bindQueue(queue: List<PlayerQueueItem>, initialIndex: Int, queueKey: String) {
         val current = _uiState.value
-        if (current.galleryId == gallery.id && current.videos.isNotEmpty()) {
+        if (current.queueKey == queueKey && current.videos.isNotEmpty()) {
             return
         }
 
-        val videos = gallery.videos
-        val savedIndex = savedStateHandle.get<Int>(KEY_CURRENT_INDEX) ?: initialIndex
+        val videos = queue.map { it.video }
+        val savedQueueKey = savedStateHandle.get<String>(KEY_QUEUE_KEY)
+        val savedIndex = if (savedQueueKey == queueKey) {
+            savedStateHandle.get<Int>(KEY_CURRENT_INDEX) ?: initialIndex
+        } else {
+            initialIndex
+        }
         val clampedIndex = if (videos.isEmpty()) {
             0
         } else {
             savedIndex.coerceIn(0, videos.lastIndex)
         }
+        savedStateHandle[KEY_QUEUE_KEY] = queueKey
         savedStateHandle[KEY_CURRENT_INDEX] = clampedIndex
 
         val initialVideo = videos.getOrNull(clampedIndex)
@@ -135,11 +173,15 @@ class PlayerViewModel(
         } else {
             null
         }
+        val initialItem = queue.getOrNull(clampedIndex)
 
         _uiState.update {
             it.copy(
-                galleryId = gallery.id,
-                galleryTitle = gallery.title,
+                galleryId = initialItem?.galleryId.orEmpty(),
+                galleryTitle = initialItem?.galleryTitle.orEmpty(),
+                queueKey = queueKey,
+                queueGalleryIds = queue.map { item -> item.galleryId },
+                queueGalleryTitles = queue.map { item -> item.galleryTitle },
                 videos = videos,
                 currentIndex = clampedIndex,
                 loadToken = it.loadToken + 1L,
@@ -356,6 +398,8 @@ class PlayerViewModel(
 
         _uiState.update {
             it.copy(
+                galleryId = state.queueGalleryIds.getOrNull(clamped) ?: it.galleryId,
+                galleryTitle = state.queueGalleryTitles.getOrNull(clamped) ?: it.galleryTitle,
                 currentIndex = clamped,
                 loadToken = it.loadToken + 1L,
                 autoplayRequested = invalidError == null,
@@ -381,6 +425,10 @@ class PlayerViewModel(
 
     companion object {
         private const val KEY_CURRENT_INDEX = "current_index"
+        private const val KEY_QUEUE_KEY = "queue_key"
+        const val BOOKMARKS_QUEUE_KEY = "bookmarks"
+
+        fun galleryQueueKey(galleryId: String): String = "gallery:$galleryId"
 
         const val YT_STATE_UNSTARTED = -1
         const val YT_STATE_ENDED = 0

@@ -14,6 +14,7 @@ fun rememberGalleryViewModel(): GalleryViewModel {
         factory = GalleryViewModel.factory(
             repository = app.container.contentRepository,
             watchedVideoStore = app.container.watchedVideoStore,
+            bookmarkStore = app.container.bookmarkStore,
         ),
     )
 }

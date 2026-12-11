@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ElevatedCard
@@ -67,7 +68,7 @@ fun GalleryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastWatched by viewModel.lastWatched.collectAsStateWithLifecycle()
-    val openedGalleryIds by viewModel.openedGalleryIds.collectAsStateWithLifecycle()
+    val watchedByGallery by viewModel.watchedByGallery.collectAsStateWithLifecycle()
     val completedVideos by viewModel.completedVideos.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -120,30 +121,23 @@ fun GalleryScreen(
                 } else {
                     GalleryGrid(
                         galleries = filteredGalleries,
+                        // A card always plays the video this gallery stopped at,
+                        // or its first video when nothing was watched yet.
                         onGalleryClick = { gallery ->
-                            val watched = lastWatched
-                            if (watched != null && gallery.id == watched.galleryId) {
-                                val lastWatchedIndex = gallery.videos.indexOfFirst {
-                                    it.id == watched.videoId
-                                }
-                                if (gallery.videos.isNotEmpty()) {
-                                    viewModel.markGalleryOpened(gallery.id)
-                                }
+                            if (gallery.videos.isEmpty()) {
+                                onGalleryClick(gallery.id)
+                            } else {
+                                val resume = watchedByGallery[gallery.id]
+                                val resumeIndex = resume?.let { watched ->
+                                    gallery.videos.indexOfFirst { it.id == watched.videoId }
+                                } ?: -1
                                 onPlayVideo(
                                     gallery.id,
-                                    if (lastWatchedIndex >= 0) lastWatchedIndex else 0,
+                                    if (resumeIndex >= 0) resumeIndex else 0,
                                 )
-                            } else if (gallery.id !in openedGalleryIds &&
-                                gallery.videos.isNotEmpty()
-                            ) {
-                                // First time opening this gallery: play its first video
-                                // right away (autoplay is requested by the player).
-                                viewModel.markGalleryOpened(gallery.id)
-                                onPlayVideo(gallery.id, 0)
-                            } else {
-                                onGalleryClick(gallery.id)
                             }
                         },
+                        onGalleryListClick = { gallery -> onGalleryClick(gallery.id) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -241,6 +235,7 @@ private fun moveLastWatchedFirst(
 private fun GalleryGrid(
     galleries: List<Gallery>,
     onGalleryClick: (Gallery) -> Unit,
+    onGalleryListClick: (Gallery) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
@@ -254,6 +249,7 @@ private fun GalleryGrid(
             GalleryCard(
                 gallery = gallery,
                 onClick = { onGalleryClick(gallery) },
+                onListClick = { onGalleryListClick(gallery) },
             )
         }
     }
@@ -263,6 +259,7 @@ private fun GalleryGrid(
 private fun GalleryCard(
     gallery: Gallery,
     onClick: () -> Unit,
+    onListClick: () -> Unit,
 ) {
     ElevatedCard(
         onClick = onClick,
@@ -300,6 +297,15 @@ private fun GalleryCard(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(
+                onClick = onListClick,
+                modifier = Modifier.testTag("gallery_list_${gallery.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    contentDescription = stringResource(R.string.open_video_list),
                 )
             }
         }

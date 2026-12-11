@@ -6,21 +6,36 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 
 object NavRoutes {
     const val GALLERY = "gallery"
+    const val BOOKMARKS = "bookmarks"
     const val PLAYLIST = "playlist/{galleryId}"
-    const val PLAYER = "player/{galleryId}/{videoIndex}"
+    const val PLAYER = "player/{galleryId}/{videoIndex}?source={source}"
+
+    /** Where the player was opened from, so Back can return there. */
+    const val SOURCE_GALLERY = "gallery"
+    const val SOURCE_BOOKMARKS = "bookmarks"
+    const val ARG_SOURCE = "source"
 
     fun playlist(galleryId: String): String = "playlist/${Uri.encode(galleryId)}"
 
-    fun player(galleryId: String, videoIndex: Int): String =
-        "player/${Uri.encode(galleryId)}/$videoIndex"
+    /**
+     * Player route.
+     *
+     * [source] tells the player where it was opened from, so Back returns to
+     * that page and a Favorit queue can start at the right video.
+     */
+    fun player(
+        galleryId: String,
+        videoIndex: Int,
+        source: String = SOURCE_GALLERY,
+    ): String = "player/${Uri.encode(galleryId)}/$videoIndex?$ARG_SOURCE=$source"
 
     /**
      * Navigates from the player back to the video list (playlist) of [galleryId].
      *
      * If the playlist of this gallery is already on the back stack (the usual
      * gallery -> playlist -> player flow) it pops back to that instance. If the
-     * player was reached directly from the gallery screen (first open / last
-     * watched), it replaces the player with a fresh playlist entry so the back
+     * player was reached directly from the gallery screen (resume / first
+     * video), it replaces the player with a fresh playlist entry so the back
      * stack becomes gallery -> playlist. Returns `false` when there is nothing
      * sensible to pop to - callers should then fall back to a plain pop.
      */

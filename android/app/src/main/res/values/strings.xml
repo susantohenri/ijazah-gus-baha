@@ -8,11 +8,19 @@
         <item quantity="other">%1$d video</item>
     </plurals>
     <string name="gallery_thumbnail_description">Thumbnail galeri %1$s</string>
+    <string name="open_video_list">Daftar video</string>
     <string name="video_thumbnail_description">Thumbnail video %1$s</string>
     <string name="empty_galleries">Belum ada galeri.</string>
     <string name="gallery_not_found">Galeri tidak ditemukan.</string>
     <string name="video_not_found">Video tidak ditemukan.</string>
     <string name="empty_videos">Belum ada video di galeri ini.</string>
+    <string name="bookmarks_title">Favorit</string>
+    <string name="open_bookmarks">Buka Favorit</string>
+    <string name="empty_bookmarks">Belum ada video Favorit. Ketuk ikon bookmark pada video untuk menyimpannya.</string>
+    <string name="bookmark_unavailable">Video Favorit tidak lagi tersedia.</string>
+    <string name="add_bookmark">Tambahkan ke Favorit</string>
+    <string name="remove_bookmark">Hapus dari Favorit</string>
+    <string name="bookmark_gallery">%1$s • %2$s</string>
     <string name="retry">Coba Lagi</string>
     <string name="back">Kembali</string>
     <string name="playlist_title">Video</string>

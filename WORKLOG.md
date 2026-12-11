@@ -49,6 +49,10 @@
 
 ### Halaman utama: lanjutkan video terakhir ditonton
 
+> **Catatan (2026-12-12):** entri ini hanya mendokumentasikan **satu**
+> `lastWatched` global. Ekspektasi resume per galeri (A3 lalu B4) belum
+> tercakup; lihat entri "Klarifikasi: resume video harus per galeri" di bawah.
+
 - `android/app/src/main/java/com/henrisusanto/creativeislandhub/data/repository/WatchedVideoStore.kt` (baru)
   - `WatchedVideo` (`galleryId`, `videoId`) dan interface `WatchedVideoStore`.
   - `SharedPreferencesWatchedVideoStore` menyimpan video terakhir di SharedPreferences app-private.
@@ -204,3 +208,85 @@
 - Verifikasi: `./gradlew :app:compileDebugKotlin` dan `:app:compileDebugAndroidTestKotlin`
   berhasil. `connectedDebugAndroidTest` tidak dijalankan (tidak ada device/emulator yang
   dikonfirmasi terhubung).
+
+### Klarifikasi: resume video harus per galeri (belum diimplementasikan)
+
+Status: **ekspektasi dari test manual — belum selaras dengan implementasi saat ini.**
+
+- Ekspektasi:
+  - Setelah menonton video ke-3 galeri A (**A3**) lalu video ke-4 galeri B (**B4**),
+    membuka galeri A lagi harus autoplay **A3**, dan membuka galeri B harus autoplay **B4**.
+  - Posisi terakhir ditonton disimpan **per `galleryId`**, bukan satu
+    `lastWatched` global.
+- Kondisi implementasi saat ini:
+  - `WatchedVideoStore` hanya menyimpan satu pasangan `galleryId`/`videoId` di
+    preferences `last_watched_video` (key `gallery_id` dan `video_id`).
+  - `GalleryViewModel.recordWatched()` menimpa posisi sebelumnya setiap kali video
+    mulai diputar.
+  - `GalleryScreen` hanya resume bila galeri yang diketuk sama dengan
+    `lastWatched.galleryId`; galeri lain yang sudah pernah dibuka membuka Playlist,
+    dan galeri yang belum pernah dibuka autoplay video pertama.
+  - Akibatnya, setelah B4 ditonton, posisi A3 tidak lagi tersimpan sebagai posisi
+    resume.
+- Ketidakselarasan dengan entri worklog sebelumnya:
+  - "Halaman utama: lanjutkan video terakhir ditonton" (2026-12-10) hanya
+    mendokumentasikan satu video terakhir global.
+  - "Galeri pertama kali dibuka: langsung autoplay video pertama" (2026-12-10)
+    menjelaskan autoplay pembukaan pertama, bukan resume posisi masing-masing
+    galeri.
+  - "Back dari halaman video selalu ke halaman list video (playlist)"
+    (2026-12-10) mendokumentasikan kondisi sebelum perubahan Bookmark. Di working
+    tree yang belum di-commit, helper `navigateBackToPlaylist()` dihapus dan
+    `onBack` memakai `popBackStack()`, sehingga direct Player kembali ke Galeri.
+- Rekomendasi:
+  - Tambahkan storage `Map<galleryId, videoId>` (plus migrasi dari key lama) dan
+    ekspos posisi per galeri dari `GalleryViewModel`.
+  - Pilih satu model UX: kartu galeri selalu memutar posisi resume galeri
+    (fallback video pertama) dengan aksi "Daftar video", atau kartu selalu
+    membuka Playlist dengan aksi "Lanjutkan".
+  - Detail rancangan dan acceptance criteria ada di `BOOKMARK_PLAN_CORRECTION.md`
+    §11.
+- Verifikasi: belum ada perubahan kode untuk ekspektasi ini.
+  `./gradlew :app:testDebugUnitTest` lulus, tetapi test lama belum mencakup
+  resume per galeri (A3/B4).
+
+### Koreksi Bookmark: Back direct Player, kartu galeri konsisten, resume per galeri
+
+Status: **diimplementasikan 2026-12-12.**
+
+- Temuan 1 — Back dari direct Player:
+  - `NavRoutes.navigateBackToPlaylist()` dikembalikan (dari `060ab9c`).
+  - `MainActivity` `onBack` Player: Favorit → `popBackStack()`, selain itu helper
+    Playlist dengan fallback `popBackStack()`. Stack menjadi gallery → playlist →
+    player untuk pemutaran langsung, sehingga Back pertama ke daftar video, Back
+    kedua ke Galeri.
+- Temuan 2 — pilihan kartu galeri: dipilih **Model 1**. Ketukan kartu galeri selalu
+  memutar video resume galeri itu (fallback video pertama). Aksi eksplisit baru
+  **“Daftar video”** (ikon `PlaylistPlay`, tag `gallery_list_<id>`) membuka
+  Playlist. `openedGalleryIds` tidak lagi dipakai untuk navigasi.
+- Temuan 3 — resume per galeri:
+  - `WatchedVideoStore`: tambah `readForGallery()`, `readAllByGallery()`, dan
+    `write()` yang memperbarui posisi global sekaligus posisi galeri. Key baru
+    `watched_by_gallery`; migrasi otomatis dari key lama `gallery_id`/`video_id`.
+  - `GalleryViewModel`: `watchedByGallery` StateFlow; `recordWatched()` menjaga
+    `lastWatched` global untuk sorting dan tidak menghapus posisi galeri lain.
+- Test:
+  - `GalleryLastWatchedTest`: klik kartu selalu memutar (test ketuk dua kali),
+    tombol Daftar video membuka Playlist, resume A3/B4 per galeri.
+  - `PlayerBackNavigationTest`: direct Player (pertama & last-watched) → Playlist
+    untuk panah top bar dan Back sistem; Back kedua → Galeri.
+  - `MainNavigationTest`: fixture tanpa `openedGalleryIds`, plus test Back direct
+    Player menampilkan daftar video.
+  - `GalleryPlaylistFlowTest`: mengirim `onPlayVideo` eksplisit dan memakai tombol
+    Daftar video.
+  - `GalleryViewModelTest`: test unit resume per galeri dan pemulihan dari store.
+  - `SharedPreferencesWatchedVideoStoreTest` (baru): resume per galeri pada
+    SharedPreferences nyata, pemulihan setelah store dibuat ulang, dan migrasi
+    key lama ke key per galeri.
+- Dokumentasi: `BOOKMARK_PLAN.md` §2.5/§2.8/§4.9/§8.7/ringkasan keputusan
+  disesuaikan dengan pengecualian direct Galeri → Playlist dan aturan kartu.
+- Verifikasi: `./gradlew :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest`
+  lulus; `connectedDebugAndroidTest` untuk `PlayerBackNavigationTest`,
+  `MainNavigationTest`, `GalleryLastWatchedTest`, dan `GalleryPlaylistFlowTest`
+  di emulator: 23 test lulus; `SharedPreferencesWatchedVideoStoreTest`: 3 test
+  lulus.

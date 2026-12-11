@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.henrisusanto.creativeislandhub.data.model.Gallery
+import com.henrisusanto.creativeislandhub.data.repository.BookmarkStore
+import com.henrisusanto.creativeislandhub.data.repository.BookmarkedVideo
 import com.henrisusanto.creativeislandhub.data.repository.ContentError
 import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
@@ -30,6 +32,8 @@ sealed interface GalleryUiState {
 class GalleryViewModel(
     private val repository: ContentRepository,
     private val watchedVideoStore: WatchedVideoStore? = null,
+    private val bookmarkStore: BookmarkStore? = null,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<GalleryUiState>(GalleryUiState.Loading)
@@ -37,6 +41,13 @@ class GalleryViewModel(
 
     private val _lastWatched = MutableStateFlow(watchedVideoStore?.read())
     val lastWatched: StateFlow<WatchedVideo?> = _lastWatched.asStateFlow()
+
+    private val _watchedByGallery = MutableStateFlow(
+        watchedVideoStore?.readAllByGallery().orEmpty(),
+    )
+    /** Resume position of each gallery, keyed by gallery id. */
+    val watchedByGallery: StateFlow<Map<String, WatchedVideo>> =
+        _watchedByGallery.asStateFlow()
 
     private val _openedGalleryIds = MutableStateFlow<Set<String>>(
         watchedVideoStore?.readOpenedGalleryIds().orEmpty(),
@@ -50,6 +61,12 @@ class GalleryViewModel(
     /** Videos finished watching; the home screen deprioritizes galleries that are all finished. */
     val completedVideos: StateFlow<Set<CompletedVideo>> = _completedVideos.asStateFlow()
 
+    private val _emptyBookmarks = MutableStateFlow<List<BookmarkedVideo>>(emptyList())
+
+    /** Favorite videos, newest saved first. Shared with every screen. */
+    val bookmarks: StateFlow<List<BookmarkedVideo>> =
+        bookmarkStore?.bookmarks ?: _emptyBookmarks.asStateFlow()
+
     private var loadJob: Job? = null
 
     init {
@@ -58,9 +75,11 @@ class GalleryViewModel(
 
     /** Records the video that just started playing so the home screen can prioritize it. */
     fun recordWatched(galleryId: String, videoId: String) {
+        if (galleryId.isBlank() || videoId.isBlank()) return
         val watched = WatchedVideo(galleryId = galleryId, videoId = videoId)
         watchedVideoStore?.write(watched)
         _lastWatched.value = watched
+        _watchedByGallery.value = _watchedByGallery.value + (galleryId to watched)
         markGalleryOpened(galleryId)
     }
 
@@ -71,6 +90,21 @@ class GalleryViewModel(
         watchedVideoStore?.markVideoCompleted(completed)
         _completedVideos.value = _completedVideos.value + completed
     }
+
+    /** Adds the video to Favorit when it is not saved yet, removes it otherwise. */
+    fun toggleBookmark(galleryId: String, videoId: String) {
+        if (galleryId.isBlank() || videoId.isBlank()) return
+        bookmarkStore?.toggle(
+            BookmarkedVideo(
+                galleryId = galleryId,
+                videoId = videoId,
+                addedAtMillis = now(),
+            ),
+        )
+    }
+
+    fun isBookmarked(galleryId: String, videoId: String): Boolean =
+        bookmarks.value.any { it.galleryId == galleryId && it.videoId == videoId }
 
     /**
      * Marks [galleryId] as opened.
@@ -114,8 +148,9 @@ class GalleryViewModel(
         fun factory(
             repository: ContentRepository,
             watchedVideoStore: WatchedVideoStore? = null,
+            bookmarkStore: BookmarkStore? = null,
         ) = viewModelFactory {
-            initializer { GalleryViewModel(repository, watchedVideoStore) }
+            initializer { GalleryViewModel(repository, watchedVideoStore, bookmarkStore) }
         }
     }
 }

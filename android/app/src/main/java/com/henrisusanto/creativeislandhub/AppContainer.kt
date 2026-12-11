@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.henrisusanto.creativeislandhub.data.remote.ContentApi
+import com.henrisusanto.creativeislandhub.data.repository.BookmarkStore
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.FileContentCache
+import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesBookmarkStore
 import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesWatchedVideoStore
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import java.io.File
@@ -56,6 +58,8 @@ class AppContainer(
     )
 
     val watchedVideoStore: WatchedVideoStore = SharedPreferencesWatchedVideoStore(appContext)
+
+    val bookmarkStore: BookmarkStore = SharedPreferencesBookmarkStore(appContext)
 
     /**
      * Distinguishes a real network load from a response served out of the HTTP cache
