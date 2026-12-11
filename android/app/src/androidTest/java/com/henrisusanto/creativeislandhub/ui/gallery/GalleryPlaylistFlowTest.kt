@@ -173,6 +173,45 @@ class GalleryPlaylistFlowTest {
     }
 
     @Test
+    fun searchFindsGalleriesByVideoTitle() {
+        val galleries = listOf(
+            Gallery(
+                id = "kajian",
+                title = "Kajian Kitab",
+                thumbnail = "https://i.ytimg.com/vi/$thumbnailId/hqdefault.jpg",
+                videos = listOf(
+                    Video(
+                        id = "v2abcdefgh",
+                        title = "Tafsir Surat Al-Fatihah",
+                        youtubeUrl = "https://www.youtube.com/watch?v=$thumbnailId",
+                        durationSeconds = 90,
+                    ),
+                ),
+            ),
+            Gallery(
+                id = "lain",
+                title = "Galeri Lain",
+                thumbnail = "https://i.ytimg.com/vi/$thumbnailId/hqdefault.jpg",
+                videos = listOf(video(3, 0)),
+            ),
+        )
+        setApp(galleries)
+
+        waitUntilAllGalleriesAreDisplayed(galleries)
+
+        composeRule.onNodeWithTag("gallery_search").performTextInput("al-fatihah")
+
+        composeRule.waitUntil(5_000) {
+            composeRule
+                .onAllNodesWithTag("gallery_card_kajian")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag("gallery_card_kajian").assertIsDisplayed()
+        composeRule.onNodeWithTag("gallery_card_lain").assertDoesNotExist()
+    }
+
+    @Test
     fun playlistScrollsThroughLongList() {
         val longGallery = Gallery(
             id = "long",

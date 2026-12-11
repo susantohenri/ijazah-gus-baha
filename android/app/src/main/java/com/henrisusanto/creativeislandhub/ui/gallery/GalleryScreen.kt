@@ -95,8 +95,12 @@ fun GalleryScreen(
                     val matching = if (query.isBlank()) {
                         state.galleries
                     } else {
+                        val normalizedQuery = query.trim()
                         state.galleries.filter { gallery ->
-                            gallery.title.contains(query.trim(), ignoreCase = true)
+                            gallery.title.contains(normalizedQuery, ignoreCase = true) ||
+                                gallery.videos.any { video ->
+                                    video.title.contains(normalizedQuery, ignoreCase = true)
+                                }
                         }
                     }
                     prioritizeLastWatched(matching, lastWatched)

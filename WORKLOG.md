@@ -160,3 +160,18 @@
 - Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugAndroidTestKotlin`,
   `:app:compileDebugUnitTestKotlin`, dan `:app:testDebugUnitTest` lulus. `connectedDebugAndroidTest`
   tidak dijalankan (tidak ada device/emulator yang dikonfirmasi terhubung).
+
+## 2026-12-12
+
+### Pencarian galeri juga mencocokkan judul video
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`
+  - Filter pencarian kini menampilkan galeri bila judul galeri **atau** salah satu judul
+    video di dalamnya cocok dengan kata kunci (case-insensitive), sehingga video bisa
+    ditemukan tanpa harus tahu nama galerinya.
+- `android/app/src/androidTest/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryPlaylistFlowTest.kt`
+  - Menambah test `searchFindsGalleriesByVideoTitle`: memasukkan kata dari judul video
+    menampilkan galeri pemiliknya dan menyembunyikan galeri lain.
+- Verifikasi: `./gradlew :app:compileDebugKotlin` dan `:app:compileDebugAndroidTestKotlin`
+  berhasil. `connectedDebugAndroidTest` tidak dijalankan (tidak ada device/emulator yang
+  dikonfirmasi terhubung).
