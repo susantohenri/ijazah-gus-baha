@@ -92,6 +92,9 @@ fun PlayerScreen(
                 onVideoPlaying = { video ->
                     galleryViewModel.recordWatched(gallery.id, video.id)
                 },
+                onVideoCompleted = { galleryId, videoId ->
+                    galleryViewModel.recordVideoCompleted(galleryId, videoId)
+                },
             )
         }
         return
@@ -137,6 +140,7 @@ fun PlayerScreenContent(
     onBack: () -> Unit,
     playerViewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory),
     onVideoPlaying: (Video) -> Unit = {},
+    onVideoCompleted: (galleryId: String, videoId: String) -> Unit = { _, _ -> },
     playerContent: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -197,6 +201,10 @@ fun PlayerScreenContent(
                         message = context.getString(effect.error.messageRes()),
                         duration = SnackbarDuration.Long,
                     )
+                }
+
+                is PlayerEffect.VideoCompleted -> {
+                    onVideoCompleted(effect.galleryId, effect.videoId)
                 }
             }
         }

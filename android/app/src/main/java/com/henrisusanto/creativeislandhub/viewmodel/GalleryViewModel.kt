@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.repository.ContentError
+import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
@@ -43,6 +44,12 @@ class GalleryViewModel(
     /** Galleries opened at least once; a gallery absent here is opened for the first time. */
     val openedGalleryIds: StateFlow<Set<String>> = _openedGalleryIds.asStateFlow()
 
+    private val _completedVideos = MutableStateFlow<Set<CompletedVideo>>(
+        watchedVideoStore?.readCompletedVideos().orEmpty(),
+    )
+    /** Videos finished watching; the home screen deprioritizes galleries that are all finished. */
+    val completedVideos: StateFlow<Set<CompletedVideo>> = _completedVideos.asStateFlow()
+
     private var loadJob: Job? = null
 
     init {
@@ -55,6 +62,14 @@ class GalleryViewModel(
         watchedVideoStore?.write(watched)
         _lastWatched.value = watched
         markGalleryOpened(galleryId)
+    }
+
+    /** Records that [videoId] of [galleryId] was played to the end. */
+    fun recordVideoCompleted(galleryId: String, videoId: String) {
+        val completed = CompletedVideo(galleryId = galleryId, videoId = videoId)
+        if (completed in _completedVideos.value) return
+        watchedVideoStore?.markVideoCompleted(completed)
+        _completedVideos.value = _completedVideos.value + completed
     }
 
     /**

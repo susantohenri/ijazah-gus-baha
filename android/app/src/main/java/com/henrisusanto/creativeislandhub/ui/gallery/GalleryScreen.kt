@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.model.Gallery
+import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
 import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
@@ -67,6 +68,7 @@ fun GalleryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastWatched by viewModel.lastWatched.collectAsStateWithLifecycle()
     val openedGalleryIds by viewModel.openedGalleryIds.collectAsStateWithLifecycle()
+    val completedVideos by viewModel.completedVideos.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
@@ -91,7 +93,12 @@ fun GalleryScreen(
                 if (state.isFromCache) {
                     OfflineBanner()
                 }
-                val filteredGalleries = remember(state.galleries, query, lastWatched) {
+                val filteredGalleries = remember(
+                    state.galleries,
+                    query,
+                    lastWatched,
+                    completedVideos,
+                ) {
                     val matching = if (query.isBlank()) {
                         state.galleries
                     } else {
@@ -103,7 +110,7 @@ fun GalleryScreen(
                                 }
                         }
                     }
-                    prioritizeLastWatched(matching, lastWatched)
+                    prioritizeLastWatched(matching, lastWatched, completedVideos)
                 }
                 if (filteredGalleries.isEmpty()) {
                     EmptyState(
@@ -191,10 +198,31 @@ private fun GallerySearchField(
 }
 
 /**
- * Moves the gallery that holds the last watched video to the top while keeping
- * the relative order of all other galleries stable.
+ * Sorts galleries for the home screen:
+ * - galleries whose videos are all finished go last (lowest priority),
+ * - the gallery holding the last watched video goes first among the others,
+ * - the remaining galleries keep their original order.
  */
 private fun prioritizeLastWatched(
+    galleries: List<Gallery>,
+    lastWatched: WatchedVideo?,
+    completedVideos: Set<CompletedVideo>,
+): List<Gallery> {
+    val (unfinished, finished) = galleries.partition { gallery ->
+        !isGalleryFinished(gallery, completedVideos)
+    }
+    return moveLastWatchedFirst(unfinished, lastWatched) + finished
+}
+
+/** A gallery is finished when it has videos and all of them were watched to the end. */
+private fun isGalleryFinished(
+    gallery: Gallery,
+    completedVideos: Set<CompletedVideo>,
+): Boolean = gallery.videos.isNotEmpty() && gallery.videos.all { video ->
+    CompletedVideo(galleryId = gallery.id, videoId = video.id) in completedVideos
+}
+
+private fun moveLastWatchedFirst(
     galleries: List<Gallery>,
     lastWatched: WatchedVideo?,
 ): List<Gallery> {

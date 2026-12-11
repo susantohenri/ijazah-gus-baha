@@ -12,6 +12,12 @@ data class WatchedVideo(
     val videoId: String,
 )
 
+/** A video that was played to the end at least once. */
+data class CompletedVideo(
+    val galleryId: String,
+    val videoId: String,
+)
+
 /** Persistent record of the last watched video so the home screen can prioritize it. */
 interface WatchedVideoStore {
     fun read(): WatchedVideo?
@@ -22,6 +28,11 @@ interface WatchedVideoStore {
     fun readOpenedGalleryIds(): Set<String>
 
     fun markGalleryOpened(galleryId: String)
+
+    /** Videos that the user finished watching, across all galleries. */
+    fun readCompletedVideos(): Set<CompletedVideo>
+
+    fun markVideoCompleted(video: CompletedVideo)
 }
 
 /**
@@ -80,10 +91,36 @@ class SharedPreferencesWatchedVideoStore(context: Context) : WatchedVideoStore {
         }
     }
 
+    override fun readCompletedVideos(): Set<CompletedVideo> =
+        preferences.getStringSet(KEY_COMPLETED_VIDEOS, null)
+            .orEmpty()
+            .mapNotNull { entry ->
+                val separatorIndex = entry.indexOf(COMPLETED_SEPARATOR)
+                if (separatorIndex <= 0) return@mapNotNull null
+                val galleryId = entry.substring(0, separatorIndex)
+                val videoId = entry.substring(separatorIndex + 1)
+                if (videoId.isEmpty()) null else CompletedVideo(galleryId, videoId)
+            }
+            .toSet()
+
+    override fun markVideoCompleted(video: CompletedVideo) {
+        if (video.galleryId.isBlank() || video.videoId.isBlank()) return
+        runCatching {
+            val completed = (preferences.getStringSet(KEY_COMPLETED_VIDEOS, null) ?: emptySet())
+                .toMutableSet()
+            if (!completed.add("${video.galleryId}$COMPLETED_SEPARATOR${video.videoId}")) return
+            preferences.edit()
+                .putStringSet(KEY_COMPLETED_VIDEOS, completed)
+                .apply()
+        }
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "last_watched_video"
         const val KEY_GALLERY_ID = "gallery_id"
         const val KEY_VIDEO_ID = "video_id"
         const val KEY_OPENED_GALLERY_IDS = "opened_gallery_ids"
+        const val KEY_COMPLETED_VIDEOS = "completed_videos"
+        const val COMPLETED_SEPARATOR = '\n'
     }
 }

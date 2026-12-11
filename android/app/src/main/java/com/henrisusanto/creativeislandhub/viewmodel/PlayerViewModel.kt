@@ -55,6 +55,12 @@ sealed interface PlayerEffect {
     data class ShowErrorSnackbar(
         val error: PlayerError,
     ) : PlayerEffect
+
+    /** A video reached its end; the home screen uses this to deprioritize the gallery. */
+    data class VideoCompleted(
+        val galleryId: String,
+        val videoId: String,
+    ) : PlayerEffect
 }
 
 data class PlayerUiState(
@@ -230,6 +236,15 @@ class PlayerViewModel(
     fun onPlayerStateChange(ytState: Int) {
         if (ytState == YT_STATE_ENDED) {
             val state = _uiState.value
+            val finishedVideo = state.currentVideo
+            if (finishedVideo != null) {
+                _effects.trySend(
+                    PlayerEffect.VideoCompleted(
+                        galleryId = state.galleryId,
+                        videoId = finishedVideo.id,
+                    ),
+                )
+            }
             if (state.hasNext) {
                 selectIndex(state.currentIndex + 1)
                 return

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import com.henrisusanto.creativeislandhub.FakeContentRepository
 import com.henrisusanto.creativeislandhub.FakeWatchedVideoStore
 import com.henrisusanto.creativeislandhub.data.model.GalleryResponse
+import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
@@ -152,6 +153,52 @@ class GalleryLastWatchedTest {
             assertNull(played)
             assertEquals("empty", clicked)
         }
+    }
+
+    @Test
+    fun finishedGalleryIsShownLast() {
+        setGallery(
+            store = FakeWatchedVideoStore(
+                completedVideos = setOf(
+                    CompletedVideo("gallery-zero", "video0"),
+                    CompletedVideo("gallery-zero", "video1"),
+                ),
+            ),
+        )
+
+        val finishedTop = composeRule
+            .onNodeWithTag("gallery_card_gallery-zero")
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+        val lastGalleryTop = composeRule
+            .onNodeWithTag("gallery_card_gallery-two")
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+
+        assertTrue(
+            "gallery-zero should come after the unfinished galleries",
+            finishedTop > lastGalleryTop,
+        )
+    }
+
+    @Test
+    fun partiallyWatchedGalleryKeepsItsOrder() {
+        setGallery(
+            store = FakeWatchedVideoStore(
+                completedVideos = setOf(CompletedVideo("gallery-zero", "video0")),
+            ),
+        )
+
+        val partlyWatchedTop = composeRule
+            .onNodeWithTag("gallery_card_gallery-zero")
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+        val otherTop = composeRule
+            .onNodeWithTag("gallery_card_gallery-one")
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+
+        assertTrue("gallery-zero should stay in the first row", partlyWatchedTop < otherTop)
     }
 
     @Test

@@ -163,6 +163,35 @@
 
 ## 2026-12-12
 
+### Halaman utama: galeri yang semua videonya sudah selesai ditonton ditaruh paling bawah
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/data/repository/WatchedVideoStore.kt`
+  - Tipe baru `CompletedVideo` (`galleryId`, `videoId`).
+  - Interface `WatchedVideoStore` ditambah `readCompletedVideos()` dan `markVideoCompleted(video)`.
+  - `SharedPreferencesWatchedVideoStore` menyimpan daftar video yang selesai ditonton di key
+    `completed_videos` (format `galleryId\nvideoId`, di preferences `last_watched_video`).
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/viewmodel/PlayerViewModel.kt`
+  - Effect baru `PlayerEffect.VideoCompleted(galleryId, videoId)`, dikirim setiap kali status
+    YouTube `ENDED` (termasuk saat otomatis pindah ke video berikutnya).
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreen.kt`
+  - Effect `VideoCompleted` diteruskan ke `GalleryViewModel.recordVideoCompleted`.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/viewmodel/GalleryViewModel.kt`
+  - State baru `completedVideos` dibaca dari store saat ViewModel dibuat.
+  - `recordVideoCompleted(galleryId, videoId)` menyimpan ke store sekaligus memperbarui state.
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`
+  - Urutan daftar: galeri yang **semua** videonya sudah selesai ditonton ditaruh paling bawah;
+    di antara galeri lain, galeri terakhir ditonton tetap paling atas.
+  - Galeri yang baru sebagian ditonton (atau kosong) tidak dianggap selesai, jadi urutannya tetap.
+- Test
+  - `GalleryViewModelTest`: 2 test baru (`recordVideoCompleted` tersimpan dan terekspos;
+    daftar video selesai dipulihkan dari store). Fake store diperbarui.
+  - `PlayerViewModelTest`: 1 test baru bahwa video `ENDED` mengirim `PlayerEffect.VideoCompleted`.
+  - `GalleryLastWatchedTest`: 2 test instrumented baru (galeri selesai tampil paling bawah;
+    galeri yang baru sebagian ditonton tidak turun urutannya). `FakeWatchedVideoStore` diperbarui.
+- Verifikasi: `./gradlew :app:compileDebugKotlin`, `:app:compileDebugUnitTestKotlin`,
+  `:app:compileDebugAndroidTestKotlin`, dan `:app:testDebugUnitTest` lulus.
+  `connectedDebugAndroidTest` tidak dijalankan (tidak ada device/emulator yang dikonfirmasi terhubung).
+
 ### Pencarian galeri juga mencocokkan judul video
 
 - `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/gallery/GalleryScreen.kt`

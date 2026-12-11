@@ -3,6 +3,7 @@ package com.henrisusanto.creativeislandhub.viewmodel
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.GalleryResponse
 import com.henrisusanto.creativeislandhub.data.model.Video
+import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.ContentError
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.ContentResult
@@ -44,8 +45,10 @@ private class FakeContentRepository(
 private class FakeWatchedVideoStore(
     var stored: WatchedVideo? = null,
     openedGalleryIds: Set<String> = emptySet(),
+    completedVideos: Set<CompletedVideo> = emptySet(),
 ) : WatchedVideoStore {
     var openedGalleryIds: MutableSet<String> = openedGalleryIds.toMutableSet()
+    var completedVideos: MutableSet<CompletedVideo> = completedVideos.toMutableSet()
 
     override fun read(): WatchedVideo? = stored
 
@@ -58,6 +61,12 @@ private class FakeWatchedVideoStore(
 
     override fun markGalleryOpened(galleryId: String) {
         openedGalleryIds.add(galleryId)
+    }
+
+    override fun readCompletedVideos(): Set<CompletedVideo> = completedVideos
+
+    override fun markVideoCompleted(video: CompletedVideo) {
+        completedVideos.add(video)
     }
 }
 
@@ -204,6 +213,36 @@ class GalleryViewModelTest {
 
         assertEquals(setOf("gallery-one"), viewModel.openedGalleryIds.value)
         assertEquals(setOf("gallery-one"), store.openedGalleryIds)
+    }
+
+    @Test
+    fun `record video completed exposes and persists it`() = runTest(dispatcher) {
+        val store = FakeWatchedVideoStore()
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = store,
+        )
+
+        viewModel.recordVideoCompleted(galleryId = "gallery-one", videoId = "video-one")
+
+        val expected = CompletedVideo(galleryId = "gallery-one", videoId = "video-one")
+        assertEquals(setOf(expected), viewModel.completedVideos.value)
+        assertEquals(setOf(expected), store.completedVideos)
+    }
+
+    @Test
+    fun `completed videos are restored from store`() = runTest(dispatcher) {
+        val completed = CompletedVideo(galleryId = "gallery-one", videoId = "video-one")
+        val viewModel = GalleryViewModel(
+            repository = FakeContentRepository(
+                result = ContentResult.Success(GalleryResponse(galleries = listOf(sampleGallery()))),
+            ),
+            watchedVideoStore = FakeWatchedVideoStore(completedVideos = setOf(completed)),
+        )
+
+        assertEquals(setOf(completed), viewModel.completedVideos.value)
     }
 
     @Test

@@ -264,6 +264,19 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `video ending emits a completion effect`() = runBlocking {
+        val viewModel = PlayerViewModel()
+        viewModel.bindPlaylist(sampleGallery(), initialIndex = 0)
+        viewModel.onPlayerReady()
+
+        viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
+
+        val effect = viewModel.effects.first() as PlayerEffect.VideoCompleted
+        assertEquals("rezeki-kerja-kehidupan", effect.galleryId)
+        assertEquals("25O9SeZcbJg", effect.videoId)
+    }
+
+    @Test
     fun `last video ending stays on the last video`() {
         val viewModel = PlayerViewModel()
         viewModel.bindPlaylist(sampleGallery(), initialIndex = 2)
