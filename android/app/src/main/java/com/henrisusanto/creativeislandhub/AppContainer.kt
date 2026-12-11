@@ -8,7 +8,9 @@ import com.henrisusanto.creativeislandhub.data.repository.BookmarkStore
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
 import com.henrisusanto.creativeislandhub.data.repository.FileContentCache
 import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesBookmarkStore
+import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesThemePreferenceStore
 import com.henrisusanto.creativeislandhub.data.repository.SharedPreferencesWatchedVideoStore
+import com.henrisusanto.creativeislandhub.data.repository.ThemePreferenceStore
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -60,6 +62,9 @@ class AppContainer(
     val watchedVideoStore: WatchedVideoStore = SharedPreferencesWatchedVideoStore(appContext)
 
     val bookmarkStore: BookmarkStore = SharedPreferencesBookmarkStore(appContext)
+
+    val themePreferenceStore: ThemePreferenceStore =
+        SharedPreferencesThemePreferenceStore(appContext)
 
     /**
      * Distinguishes a real network load from a response served out of the HTTP cache

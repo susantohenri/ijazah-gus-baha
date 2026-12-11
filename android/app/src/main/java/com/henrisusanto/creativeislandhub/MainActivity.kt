@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,25 +32,34 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.henrisusanto.creativeislandhub.data.repository.ThemeMode
 import com.henrisusanto.creativeislandhub.ui.bookmark.BookmarkScreen
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
 import com.henrisusanto.creativeislandhub.ui.gallery.GalleryScreen
 import com.henrisusanto.creativeislandhub.ui.navigation.NavRoutes
 import com.henrisusanto.creativeislandhub.ui.player.PlayerScreen
 import com.henrisusanto.creativeislandhub.ui.playlist.PlaylistScreen
+import com.henrisusanto.creativeislandhub.ui.settings.SettingsScreen
 import com.henrisusanto.creativeislandhub.ui.theme.IjazahGusBahaTheme
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val themePreferenceStore =
+            (application as CreativeIslandHubApplication).container.themePreferenceStore
         setContent {
-            IjazahGusBahaTheme {
+            val themeMode by themePreferenceStore.themeMode.collectAsStateWithLifecycle()
+            IjazahGusBahaTheme(themeMode = themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AppNavigation(galleryViewModel = rememberGalleryViewModel())
+                    AppNavigation(
+                        galleryViewModel = rememberGalleryViewModel(),
+                        themeMode = themeMode,
+                        onThemeModeChange = themePreferenceStore::setThemeMode,
+                    )
                 }
             }
         }
@@ -58,6 +70,8 @@ class MainActivity : ComponentActivity() {
 fun AppNavigation(
     galleryViewModel: GalleryViewModel,
     playerContent: (@Composable (Modifier) -> Unit)? = null,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -91,6 +105,7 @@ fun AppNavigation(
                         )
                     },
                     viewModel = galleryViewModel,
+                    onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
                 )
             }
 
@@ -106,6 +121,15 @@ fun AppNavigation(
                         )
                     },
                     viewModel = galleryViewModel,
+                    onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
+                )
+            }
+
+            composable(NavRoutes.SETTINGS) {
+                SettingsScreen(
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    onBack = { navController.popBackStack() },
                 )
             }
 

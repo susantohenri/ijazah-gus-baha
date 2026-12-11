@@ -148,4 +148,34 @@ class MainNavigationTest {
         waitForTag("bookmark_video_video0")
         composeRule.onNodeWithTag("bookmark_video_video0").assertIsDisplayed()
     }
+
+    @Test
+    fun settingsOpensFromGalleryAndBackReturns() {
+        setApp()
+
+        composeRule.onNodeWithTag("open_settings").performClick()
+        waitForTag("settings_screen")
+        assertTagMissing("nav_tab_gallery")
+        assertTagMissing("nav_tab_bookmarks")
+
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
+        waitForTag("gallery_card_gallery-one")
+        composeRule.onNodeWithTag("nav_tab_gallery").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsOpensFromFavoritAndBackReturns() {
+        setApp(bookmarks = listOf(BookmarkedVideo("gallery-one", "video0", 1000L)))
+
+        composeRule.onNodeWithTag("nav_tab_bookmarks").performClick()
+        waitForTag("bookmark_video_video0")
+
+        composeRule.onNodeWithTag("open_settings").performClick()
+        waitForTag("settings_screen")
+        assertTagMissing("nav_tab_bookmarks")
+
+        composeRule.onNodeWithContentDescription("Kembali").performClick()
+        waitForTag("bookmark_video_video0")
+        composeRule.onNodeWithTag("nav_tab_bookmarks").assertIsDisplayed()
+    }
 }

@@ -7,6 +7,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 object NavRoutes {
     const val GALLERY = "gallery"
     const val BOOKMARKS = "bookmarks"
+    const val SETTINGS = "settings"
     const val PLAYLIST = "playlist/{galleryId}"
     const val PLAYER = "player/{galleryId}/{videoIndex}?source={source}"
 

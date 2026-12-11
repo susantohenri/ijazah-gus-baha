@@ -41,4 +41,10 @@
     <string name="error_network">Koneksi gagal. Periksa jaringan internet dan coba lagi.</string>
     <string name="error_parse">Data galeri tidak valid. Coba lagi atau perbarui aplikasi.</string>
     <string name="error_unsupported_version">Data konten memerlukan versi aplikasi yang lebih baru.</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="open_settings">Buka Pengaturan</string>
+    <string name="settings_theme_section">Tema</string>
+    <string name="theme_mode_system">Auto</string>
+    <string name="theme_mode_light">Terang</string>
+    <string name="theme_mode_dark">Gelap</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ fun GalleryScreen(
         onGalleryClick(galleryId)
     },
     viewModel: GalleryViewModel = rememberGalleryViewModel(),
+    onOpenSettings: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastWatched by viewModel.lastWatched.collectAsStateWithLifecycle()
@@ -80,6 +82,17 @@ fun GalleryScreen(
                         query = query,
                         onQueryChange = { query = it },
                     )
+                },
+                actions = {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag("open_settings"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.open_settings),
+                        )
+                    }
                 },
             )
         },
