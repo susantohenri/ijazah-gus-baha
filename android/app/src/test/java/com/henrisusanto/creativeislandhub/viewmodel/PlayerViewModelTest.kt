@@ -289,11 +289,11 @@ class PlayerViewModelTest {
         )
 
     @Test
-    fun `bookmarks queue auto-next crosses galleries and stops at the end`() {
+    fun `bookmarks queue auto-next loops back to the first video after the last`() {
         val viewModel = PlayerViewModel()
         val queue = listOf(
-            queueItem("gallery-a", "Galeri A", "aaa111"),
-            queueItem("gallery-b", "Galeri B", "bbb111"),
+            queueItem("gallery-a", "Galeri A", "aaa111bbb22"),
+            queueItem("gallery-b", "Galeri B", "bbb111ccc33"),
         )
 
         viewModel.bindQueue(queue, initialIndex = 0, queueKey = PlayerViewModel.BOOKMARKS_QUEUE_KEY)
@@ -301,7 +301,7 @@ class PlayerViewModelTest {
         var state = viewModel.uiState.value
         assertEquals("gallery-a", state.galleryId)
         assertEquals("Galeri A", state.galleryTitle)
-        assertEquals("Judul aaa111", state.currentVideo?.title)
+        assertEquals("Judul aaa111bbb22", state.currentVideo?.title)
 
         viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
 
@@ -309,25 +309,27 @@ class PlayerViewModelTest {
         assertEquals(1, state.currentIndex)
         assertEquals("gallery-b", state.galleryId)
         assertEquals("Galeri B", state.galleryTitle)
-        assertEquals("Judul bbb111", state.currentVideo?.title)
+        assertEquals("Judul bbb111ccc33", state.currentVideo?.title)
 
-        // At the end of the Favorit queue playback stops; no wrap, no fallback.
+        // At the end of the Favorit queue playback wraps to the first item.
         viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
 
         state = viewModel.uiState.value
-        assertEquals(1, state.currentIndex)
-        assertEquals("gallery-b", state.galleryId)
-        assertEquals(PlayerPlaybackState.ENDED, state.playbackState)
-        assertFalse(state.hasNext)
+        assertEquals(0, state.currentIndex)
+        assertEquals("gallery-a", state.galleryId)
+        assertEquals("Galeri A", state.galleryTitle)
+        assertEquals("Judul aaa111bbb22", state.currentVideo?.title)
+        assertEquals(PlayerPlaybackState.LOADING, state.playbackState)
+        assertTrue(state.autoplayRequested)
     }
 
     @Test
     fun `bookmarks queue starts at the chosen item and keeps gallery metadata`() {
         val viewModel = PlayerViewModel()
         val queue = listOf(
-            queueItem("gallery-a", "Galeri A", "aaa111"),
-            queueItem("gallery-b", "Galeri B", "bbb111"),
-            queueItem("gallery-a", "Galeri A", "aaa222"),
+            queueItem("gallery-a", "Galeri A", "aaa111bbb22"),
+            queueItem("gallery-b", "Galeri B", "bbb111ccc33"),
+            queueItem("gallery-a", "Galeri A", "aaa222bbb44"),
         )
 
         viewModel.bindQueue(queue, initialIndex = 1, queueKey = PlayerViewModel.BOOKMARKS_QUEUE_KEY)
@@ -360,7 +362,7 @@ class PlayerViewModelTest {
     }
 
     @Test
-    fun `last video ending stays on the last video`() {
+    fun `last video ending loops back to the first video`() {
         val viewModel = PlayerViewModel()
         viewModel.bindPlaylist(sampleGallery(), initialIndex = 2)
         viewModel.onPlayerReady()
@@ -368,9 +370,9 @@ class PlayerViewModelTest {
         viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
 
         val state = viewModel.uiState.value
-        assertEquals(2, state.currentIndex)
-        assertEquals("Video 3", state.currentVideo?.title)
-        assertEquals(PlayerPlaybackState.ENDED, state.playbackState)
-        assertFalse(state.autoplayRequested)
+        assertEquals(0, state.currentIndex)
+        assertEquals("Video 1", state.currentVideo?.title)
+        assertEquals(PlayerPlaybackState.LOADING, state.playbackState)
+        assertTrue(state.autoplayRequested)
     }
 }

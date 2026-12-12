@@ -219,4 +219,22 @@ class PlayerScreenTest {
         composeRule.onNodeWithTag("player_error_watch_youtube").assertIsDisplayed()
         assertNodeDoesNotExist("player_error_retry")
     }
+
+    @Test
+    fun lastVideoEndingLoopsBackToFirstVideo() {
+        val viewModel = PlayerViewModel()
+        setPlayer(viewModel, initialIndex = 2)
+        waitUntilVideoShown("Gus Baha Video Tiga")
+
+        composeRule.runOnUiThread {
+            viewModel.onPlayerStateChange(PlayerViewModel.YT_STATE_ENDED)
+        }
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Gus Baha Video Satu").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Gus Baha Video Satu").assertIsDisplayed()
+        composeRule.onNodeWithText("Video 1 dari 3").assertIsDisplayed()
+        assertTrue(viewModel.uiState.value.autoplayRequested)
+    }
 }

@@ -167,6 +167,17 @@
 
 ## 2026-12-12
 
+### Pemutaran otomatis kembali ke awal setelah video terakhir playlist/Favorit selesai
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/viewmodel/PlayerViewModel.kt`
+  - `onPlayerStateChange(YT_STATE_ENDED)`: bila video terakhir dalam antrean (playlist galeri atau antrean Favorit), kini memanggil `selectIndex(0)` dan autoplay lanjut; sebelumnya berhenti di `ENDED` tanpa melompat. Antrean Favorit lintas galeri tetap diikuti, jadi "urutan pertama" adalah item pertama antrean yang sedang diputar.
+  - Efek `PlayerEffect.VideoCompleted` tetap dikirim untuk video terakhir sebelum loop, sehingga rekap selesai di halaman utama tidak berubah.
+- Test
+  - `PlayerViewModelTest`: `bookmarks queue auto-next crosses galleries and stops at the end` -> `bookmarks queue auto-next loops back to the first video after the last`: antrean 2 item lintas galeri; ENDED di item terakhir -> indeks 0 (Galeri A), LOADING, `autoplayRequested` true. `last video ending stays on the last video` -> `last video ending loops back to the first video`: playlist 3 video, mulai index 2; ENDED -> index 0 "Video 1", LOADING, autoplay diminta. Fixture antrean Favorit diganti id YouTube valid 11 karakter (sebelumnya id pendek sehingga state ERROR dan assertion LOADING tidak valid).
+  - `PlayerScreenTest`: tambah `lastVideoEndingLoopsBackToFirstVideo` — player playlist mulai di video ke-3 dari 3, ENDED -> judul "Gus Baha Video Satu", "Video 1 dari 3", autoplay diminta.
+- Dokumentasi: `BOOKMARK_PLAN.md` §2.6/§5/§6/§8.7/ringkasan keputusan #7 dari "berhenti di akhir tanpa wrap" menjadi loop ke item pertama + autoplay. `EXECUTION_PLAN.md` QA matrix mencatat coverage loop otomatis lewat test unit/instrumented; slow network/embed dan verifikasi manual device fisik masih terbuka.
+- Verifikasi: `./gradlew :app:testDebugUnitTest` 79 tes lulus; `:app:connectedDebugAndroidTest` 68 tes lulus di `test(AVD) - 13` (0 gagal/error), termasuk 11 `PlayerScreenTest`; `:app:assembleDebug` lulus.
+
 ### Halaman utama: galeri yang semua videonya sudah selesai ditonton ditaruh paling bawah
 
 - `android/app/src/main/java/com/henrisusanto/creativeislandhub/data/repository/WatchedVideoStore.kt`

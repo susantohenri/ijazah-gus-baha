@@ -291,6 +291,12 @@ class PlayerViewModel(
                 selectIndex(state.currentIndex + 1)
                 return
             }
+            if (state.videos.isNotEmpty()) {
+                // Last video of the queue (playlist or Favorit) finished:
+                // restart at the first video and keep playing.
+                selectIndex(0)
+                return
+            }
         }
         _uiState.update { state ->
             when (ytState) {
