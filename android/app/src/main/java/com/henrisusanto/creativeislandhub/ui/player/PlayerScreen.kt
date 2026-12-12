@@ -426,8 +426,8 @@ private fun PlayerTitleOverlay(
     onToggleBookmark: () -> Unit,
 ) {
     val video = uiState.currentVideo ?: return
-    // Diletakkan di area sepertiga bawah layar, bukan di tepi bawah.
-    val bottomGap = (LocalConfiguration.current.screenHeightDp / 5).dp
+    // Diletakkan di area seperenam bawah layar, bukan di tepi bawah.
+    val bottomGap = (LocalConfiguration.current.screenHeightDp / 10).dp
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {

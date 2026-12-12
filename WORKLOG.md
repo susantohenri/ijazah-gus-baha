@@ -301,3 +301,28 @@ Status: **diimplementasikan 2026-12-12.**
   `MainNavigationTest`, `GalleryLastWatchedTest`, dan `GalleryPlaylistFlowTest`
   di emulator: 23 test lulus; `SharedPreferencesWatchedVideoStoreTest`: 3 test
   lulus.
+
+## 2026-12-13
+
+### Halaman nonton video: judul diturunkan ke seperenam bawah
+
+- `android/app/src/main/java/com/henrisusanto/creativeislandhub/ui/player/PlayerScreen.kt`
+  - `PlayerTitleOverlay`: jarak bawah overlay judul diubah dari
+    `screenHeightDp / 5` menjadi `screenHeightDp / 10`, sehingga judul berada di
+    area seperenam bawah layar (sebelumnya sekitar sepertiga bawah). Komentar
+    fungsi ikut disesuaikan.
+- Verifikasi: `./gradlew :app:compileDebugKotlin` lulus. Tampilan belum dicek di
+  device/emulator.
+
+### Rencana halaman Bookmark (Video Favorit) selesai dikerjakan, file rencana dihapus
+
+- `BOOKMARK_PLAN.md` — rencana lengkap fitur halaman Bookmark (Video yang Disukai/Favorit) telah selesai dikerjakan dan dicatat; file rencana dihapus karena tidak lagi perlu disimpan.
+- Ringkasan keputusan final dari rencana:
+  - Istilah UI: **Favorit** (internal tetap `BookmarkStore` / `NavRoutes.BOOKMARKS`).
+  - Pintu masuk: bottom `NavigationBar` Galeri \| Favorit; hanya tampil di root tab, memilih tab membuka root.
+  - Toggle bookmark di Player: ya, sertakan di v1 (tombol di `PlayerTitleOverlay`, tidak menembus gestur tap-to-pause).
+  - Urutan daftar: terbaru disimpan dulu (`addedAtMillis` descending).
+  - Video bookmark yang sudah tidak ada di katalog (orphan): disembunyikan tanpa dihapus dari storage (tidak ada pruning otomatis).
+  - Snackbar undo: tidak di v1.
+  - Antrean playback: auto-next mengikuti daftar Favorit, setelah item terakhir kembali ke item pertama (loop); judul Player adalah judul video yang diputar; Back dari Favorit ke Favorit, dari direct Galeri ke daftar video galeri tersebut.
+- Verifikasi: `./gradlew :app:testDebugUnitTest` dan `:app:assembleDebug` lulus.

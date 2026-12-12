@@ -231,7 +231,7 @@ Fase 1 adalah prasyarat Fase 2–7. Setelah Fase 1 selesai, tiga jalur berikut b
 - [ ] QA matrix manual (minimal 2 device/emulator, 1 device fisik):
   - [x] Fresh install, airplane mode, rotasi, background/foreground, back stack (emulator API 37).
   - [x] Daftar panjang (scroll) — 50 item di-scroll ke item terakhir (`GalleryPlaylistFlowTest.playlistScrollsThroughLongList`).
-  - [ ] Slow network/throttle, video embed restriction manual, dan pengulangan di device fisik — belum (lihat Status).
+  - [ ] Slow network/throttle dan video embed restriction manual — belum. Pengulangan otomatis di akhir playlist/Favorit sudah tercakup oleh `PlayerScreenTest.lastVideoEndingLoopsBackToFirstVideo` dan test unit `PlayerViewModelTest` (emulator); verifikasi manual di device fisik masih terbuka.
 - [x] Catat bug + prioritas (P0 blocker / P1 / P2), perbaiki P0/P1.
 
 **Bug log:**
@@ -341,7 +341,7 @@ Aturan:
 - [x] Fase 7 (build) — signing kondisional, R8/shrink, AAB release ter-build dan diuji di emulator via bundletool. Masih terbuka: dokumen rilis, privacy policy, Play Console.
 
 **Belum dieksekusi:**
-- QA manual: slow network/throttle, embed restriction pada sampel video, dan pengulangan di device fisik (tidak ada device ter-connect; hanya emulator API 37).
+- QA manual: slow network/throttle, embed restriction pada sampel video, dan verifikasi manual pengulangan di device fisik (tidak ada device ter-connect; hanya emulator API 37).
 - Dokumen rilis (`RELEASE.md`: cara update konten, URL JSON, changelog), privacy policy, dan Play Console (internal testing, data safety, content rating) — butuh akun Play Developer + upload key.
 - Upgrade dependency usang (9 warning lint).
 
