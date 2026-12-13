@@ -31,6 +31,7 @@ import com.henrisusanto.creativeislandhub.ui.common.VideoRow
 import com.henrisusanto.creativeislandhub.ui.common.formatDuration
 import com.henrisusanto.creativeislandhub.ui.common.message
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
+import com.henrisusanto.creativeislandhub.ui.components.BannerAdView
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 
@@ -40,6 +41,8 @@ fun BookmarkScreen(
     onVideoClick: (galleryId: String, videoIndex: Int) -> Unit,
     viewModel: GalleryViewModel = rememberGalleryViewModel(),
     onOpenSettings: () -> Unit = {},
+    isAdsEnabled: Boolean = false,
+    bannerAdUnitId: String? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
@@ -78,6 +81,8 @@ fun BookmarkScreen(
                 galleries = state.galleries,
                 onVideoClick = onVideoClick,
                 onToggleBookmark = viewModel::toggleBookmark,
+                isAdsEnabled = isAdsEnabled,
+                bannerAdUnitId = bannerAdUnitId,
                 modifier = Modifier.padding(paddingValues),
             )
         }
@@ -90,6 +95,8 @@ private fun BookmarkContent(
     galleries: List<Gallery>,
     onVideoClick: (galleryId: String, videoIndex: Int) -> Unit,
     onToggleBookmark: (galleryId: String, videoId: String) -> Unit,
+    isAdsEnabled: Boolean = false,
+    bannerAdUnitId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val items = remember(bookmarks, galleries) { resolveBookmarks(bookmarks, galleries) }
@@ -109,6 +116,14 @@ private fun BookmarkContent(
                 .testTag("bookmark_list"),
             contentPadding = PaddingValues(vertical = 8.dp),
         ) {
+            if (isAdsEnabled && !bannerAdUnitId.isNullOrBlank()) {
+                item(key = "bookmark_banner") {
+                    BannerAdView(
+                        adUnitId = bannerAdUnitId,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
             items(
                 items = items,
                 key = { item -> "${item.galleryId}/${item.video.id}" },

@@ -1,8 +1,13 @@
 package com.henrisusanto.creativeislandhub
 
+import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.henrisusanto.creativeislandhub.ads.AdManager
+import com.henrisusanto.creativeislandhub.ads.AppOpenAdManager
+import com.henrisusanto.creativeislandhub.data.model.AdsConfig
+import com.henrisusanto.creativeislandhub.data.remote.AdsRemoteConfig
 import com.henrisusanto.creativeislandhub.data.remote.ContentApi
 import com.henrisusanto.creativeislandhub.data.repository.BookmarkStore
 import com.henrisusanto.creativeislandhub.data.repository.ContentRepository
@@ -14,6 +19,9 @@ import com.henrisusanto.creativeislandhub.data.repository.ThemePreferenceStore
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideoStore
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -28,11 +36,11 @@ import retrofit2.converter.scalars.ScalarsConverterFactory
  * stale-but-usable content.
  */
 class AppContainer(
-    context: Context,
+    application: Application,
     val contentUrl: String,
 ) {
 
-    private val appContext = context.applicationContext
+    private val appContext = application.applicationContext
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -40,7 +48,7 @@ class AppContainer(
     }
 
     private val okHttpClient = OkHttpClient.Builder()
-        .cache(Cache(File(context.cacheDir, "http_cache"), HTTP_CACHE_BYTES))
+        .cache(Cache(File(appContext.cacheDir, "http_cache"), HTTP_CACHE_BYTES))
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
@@ -55,7 +63,7 @@ class AppContainer(
         api = retrofit.create(ContentApi::class.java),
         contentUrl = contentUrl,
         json = json,
-        cache = FileContentCache(File(context.filesDir, "content-cache.json")),
+        cache = FileContentCache(File(appContext.filesDir, "content-cache.json")),
         networkAvailable = ::isNetworkAvailable,
     )
 
@@ -65,6 +73,27 @@ class AppContainer(
 
     val themePreferenceStore: ThemePreferenceStore =
         SharedPreferencesThemePreferenceStore(appContext)
+
+    // Ads: consent, native/banner helpers and app open ads (TD-12).
+    val adManager = AdManager(appContext)
+
+    val adsRemoteConfig = AdsRemoteConfig(fallback = AdsConfig.active())
+
+    private val _adsConfig = MutableStateFlow(AdsConfig.active())
+    val adsConfig: StateFlow<AdsConfig> = _adsConfig.asStateFlow()
+
+    val appOpenAdManager = AppOpenAdManager(application).apply {
+        adUnitId = _adsConfig.value.appOpenAdUnitId
+        isAdsEnabled = _adsConfig.value.isAdsEnabled
+    }
+
+    /** Fetches Remote Config; falls back to the local defaults on failure. */
+    suspend fun refreshAdsConfig() {
+        val config = adsRemoteConfig.fetch()
+        _adsConfig.value = config
+        appOpenAdManager.adUnitId = config.appOpenAdUnitId
+        appOpenAdManager.isAdsEnabled = config.isAdsEnabled
+    }
 
     /**
      * Distinguishes a real network load from a response served out of the HTTP cache

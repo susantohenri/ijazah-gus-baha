@@ -1,5 +1,10 @@
 package com.henrisusanto.creativeislandhub.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,18 +28,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.henrisusanto.creativeislandhub.BuildConfig
 import com.henrisusanto.creativeislandhub.R
 import com.henrisusanto.creativeislandhub.data.repository.ThemeMode
 
 /**
- * Pengaturan screen. v1 only offers the app theme.
+ * Pengaturan screen: theme choice plus legal and app info (TD-15).
  *
- * The screen is stateless: it shows [themeMode] and reports the picked mode
- * through [onThemeModeChange]. Persistence is handled by the caller.
+ * There is no language selector: the UI is Indonesian only.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +49,12 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    versionName: String = BuildConfig.VERSION_NAME,
+    showPrivacyOptions: Boolean = false,
+    onShowPrivacyOptions: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+
     Scaffold(
         modifier = modifier.testTag("settings_screen"),
         topBar = {
@@ -65,15 +77,99 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text(
-                text = stringResource(R.string.settings_theme_section),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+            SectionTitle(stringResource(R.string.settings_theme_section))
             ThemeOptions(
                 selected = themeMode,
                 onSelect = onThemeModeChange,
             )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_about_section))
+
+            SettingsRow(
+                title = stringResource(R.string.settings_about_app),
+                subtitle = stringResource(R.string.app_name),
+                testTag = "settings_about",
+            )
+            SettingsRow(
+                title = stringResource(R.string.settings_version),
+                subtitle = versionName,
+                testTag = "settings_version",
+            )
+            SettingsRow(
+                title = stringResource(R.string.settings_privacy_policy),
+                testTag = "settings_privacy_policy",
+                onClick = {
+                    val intent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse(stringResourceValue(context, R.string.privacy_policy_url)),
+                    )
+                    try {
+                        context.startActivity(intent)
+                    } catch (e: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            R.string.privacy_policy_open_failed,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+            )
+            if (showPrivacyOptions) {
+                SettingsRow(
+                    title = stringResource(R.string.settings_privacy_options),
+                    testTag = "settings_privacy_options",
+                    onClick = onShowPrivacyOptions,
+                )
+            }
+        }
+    }
+}
+
+private fun stringResourceValue(
+    context: android.content.Context,
+    id: Int,
+): String = context.getString(id)
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    )
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    testTag: String,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .testTag(testTag)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

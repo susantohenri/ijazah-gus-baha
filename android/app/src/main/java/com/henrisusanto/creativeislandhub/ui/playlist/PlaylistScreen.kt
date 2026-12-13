@@ -35,6 +35,7 @@ import com.henrisusanto.creativeislandhub.ui.common.Thumbnail
 import com.henrisusanto.creativeislandhub.ui.common.VideoRow
 import com.henrisusanto.creativeislandhub.ui.common.message
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
+import com.henrisusanto.creativeislandhub.ui.components.BannerAdView
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 
@@ -45,6 +46,8 @@ fun PlaylistScreen(
     onBack: () -> Unit,
     onVideoClick: (galleryId: String, videoIndex: Int) -> Unit,
     viewModel: GalleryViewModel = rememberGalleryViewModel(),
+    isAdsEnabled: Boolean = false,
+    bannerAdUnitId: String? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
@@ -88,6 +91,8 @@ fun PlaylistScreen(
                         bookmarks = bookmarks,
                         onVideoClick = onVideoClick,
                         onToggleBookmark = viewModel::toggleBookmark,
+                        isAdsEnabled = isAdsEnabled,
+                        bannerAdUnitId = bannerAdUnitId,
                         modifier = Modifier.padding(paddingValues),
                     )
                 }
@@ -102,6 +107,8 @@ private fun PlaylistContent(
     bookmarks: List<BookmarkedVideo>,
     onVideoClick: (galleryId: String, videoIndex: Int) -> Unit,
     onToggleBookmark: (galleryId: String, videoId: String) -> Unit,
+    isAdsEnabled: Boolean = false,
+    bannerAdUnitId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -124,6 +131,14 @@ private fun PlaylistContent(
                 onToggleBookmark = { onToggleBookmark(gallery.id, video.id) },
                 testTag = "playlist_video_${video.id}",
             )
+        }
+        if (isAdsEnabled && !bannerAdUnitId.isNullOrBlank()) {
+            item(key = "playlist_banner") {
+                BannerAdView(
+                    adUnitId = bannerAdUnitId,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
     }
 }

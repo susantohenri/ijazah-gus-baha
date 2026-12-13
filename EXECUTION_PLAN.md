@@ -193,6 +193,8 @@ Catatan: jumlah test final **tidak** diklaim di sini; hitung ulang saat prefligh
 | TD-27 | App Open **cap 1×/2 jam** (bukan 4 jam). Expiry ad tetap 4 jam sesuai dokumentasi Google. Bukan batas kebijakan AdMob — 4 jam hanya rekomendasi di sample resmi, jadi 2 jam diizinkan                                                                                            | Keputusan user 2026-12-13; pantau retensi/rating setelah rilis, naikkan lagi kalau ad fatigue                                                    |
 | TD-28 | Rilis **langsung ke production**, tanpa track internal testing. QA hanya lokal (emulator + device fisik bila ada); AAB tetap diuji via bundletool sebelum upload                                                                                                                 | Keputusan user 2026-12-13                                                                                                                        |
 | TD-29 | Player tetap **YouTube IFrame resmi** (WebView + `assets/player.html`), tanpa API key dan tanpa ekstraksi stream; parameter `playsinline=1`, `rel=0`, `modestbranding=1`; error 101/150/153 → pesan + Next/"Tonton di YouTube", bukan retry sia-sia                              | Kepatuhan ToS YouTube; player sudah ada dan tidak diubah playbook ini                                                                            |
+| TD-30 | Layout native memakai warna resource sendiri (`ad_accent`, `ad_on_accent`, `ad_primary_text`, `ad_secondary_text`) di `values/` + `values-night/`, bukan `?attr/colorPrimary` | Compose Material3 tidak mengekspor atribut tema itu ke XML Android; resource warna menjaga dark mode tanpa menambah dependency |
+| TD-31 | `AdManager.initializeMobileAds(onReady)` menjalankan callback setelah init selesai; native ad di-load di dalam callback | Tanpa ini, AdLoader bisa dipanggil sebelum SDK siap dan gagal `Internal error 0` (terlihat di emulator) |
 
 ---
 
@@ -241,13 +243,13 @@ Tanpa file itu, build release tetap jalan tetapi AAB-nya unsigned. Lihat blocker
 
 | ID | Cek | Perintah / bukti | Status |
 |---|---|---|---|
-| P1 | JDK 17 + Android SDK 36 terpasang | `java -version`, `sdkmanager --list_installed` | PENDING |
-| P2 | Build debug hijau sebelum perubahan | `cd android && ./gradlew :app:assembleDebug` | PENDING |
-| P3 | Test baseline hijau (catat jumlah) | `./gradlew :app:testDebugUnitTest` + `connectedDebugAndroidTest` (emulator) | PENDING |
-| P4 | `google-services.json` memuat client `com.henrisusanto.creativeislandhub` | `Select-String -Path app/google-services.json -Pattern creativeislandhub` | PENDING |
-| P5 | Reference iklan tersedia | cek `reference/creative-island-hub/*.kt` | PENDING |
-| P6 | Emulator/device terlihat | `adb devices` | PENDING |
-| P7 | Tidak ada folder locale & pemilih bahasa | `Test-Path app/src/main/res/values-en` → False; grep `language` di `SettingsScreen.kt` → kosong | PENDING |
+| P1 | JDK 17 + Android SDK 36 terpasang | `java -version` → OpenJDK 17.0.20.1; `local.properties` → SDK di `~/Library/Android/sdk`; `assembleDebug` (compileSdk 36) hijau | ✅ COMPLETED |
+| P2 | Build debug hijau sebelum perubahan | `./gradlew :app:assembleDebug` → BUILD SUCCESSFUL (32s) | ✅ COMPLETED |
+| P3 | Test baseline hijau (catat jumlah) | `testDebugUnitTest` → 79 test, 0 gagal; `connectedDebugAndroidTest` → 68 test, 0 gagal (emulator API 13/sdk 33) | ✅ COMPLETED |
+| P4 | `google-services.json` memuat client `com.henrisusanto.creativeislandhub` | `grep -c creativeislandhub app/google-services.json` → 1; plugin `processDebugGoogleServices` jalan | ✅ COMPLETED |
+| P5 | Reference iklan tersedia | 8 `.kt` + `item_native_ad.xml` di `reference/creative-island-hub/` | ✅ COMPLETED |
+| P6 | Emulator/device terlihat | `adb devices` → `emulator-5554 device` | ✅ COMPLETED |
+| P7 | Tidak ada folder locale & pemilih bahasa | `res/values-en` tidak ada; grep `language` di `SettingsScreen.kt` → kosong | ✅ COMPLETED |
 
 Gate M0: P1–P7 beres, build + test baseline hijau, jumlah test dicatat di §16.
 
@@ -348,36 +350,36 @@ satu model dipakai untuk semua task; `HIGH` berarti verifikasi lebih ketat.
 
 | ID | Task | Detail | File | Dep | Level | Verifikasi | Status |
 |---|---|---|---|---|---|---|---|
-| B1 | Dependency & plugin Firebase | Plugin `google-services` 4.4.2 + `crashlytics` 3.0.2 di root; BOM 33.5.1 + analytics/config/crashlytics di app | `android/build.gradle.kts`, `android/app/build.gradle.kts` | M0 | STANDARD | `assembleDebug` hijau, task `processDebugGoogleServices` jalan | PENDING |
+| B1 | Dependency & plugin Firebase | Plugin `google-services` 4.4.2 + `crashlytics` 3.0.2 di root; BOM 33.5.1 + analytics/config/crashlytics di app | `android/build.gradle.kts`, `android/app/build.gradle.kts` | M0 | STANDARD | `assembleDebug` hijau, task `processDebugGoogleServices` jalan | ✅ COMPLETED |
 | B2 | `google-services.json` | File sudah ada dan memuat client `com.henrisusanto.creativeislandhub` (package tidak diubah). Cukup verifikasi, tidak perlu unduh ulang | `android/app/google-services.json` | M0 | STANDARD | plugin menemukan client; build hijau | ✅ COMPLETED (file valid) |
-| B3 | Remote Config (config iklan) | `AdsRemoteConfig` di `data/remote/`: fetch 0s debug / 3600s release, key §12.3, fallback `AdsConfig.DEFAULT`/`TEST`, tidak crash | `data/remote/AdsRemoteConfig.kt`, `data/model/AdsConfig.kt` | B1 | **HIGH** | unit test fallback (mock/no-network) + log | PENDING |
+| B3 | Remote Config (config iklan) | `AdsRemoteConfig` di `data/remote/`: fetch 0s debug / 3600s release, key §12.3, fallback `AdsConfig.DEFAULT`/`TEST`, tidak crash | `data/remote/AdsRemoteConfig.kt`, `data/model/AdsConfig.kt` | B1 | **HIGH** | unit test fallback (mock/no-network) + log | ✅ COMPLETED (merge fallback diuji; fetch jaringan nyata belum diverifikasi — template RC belum diisi, U5) |
 | B4 | Konten tetap GitHub Raw | Tidak ada perubahan; pastikan tidak ada kode RC untuk `data.json` | — | — | STANDARD | grep `remoteConfig` tidak menyentuh konten | ✅ COMPLETED (tidak ada perubahan) |
-| B5 | Analytics + `AnalyticsLogger` | Screen tracking manual (dedupe), event §13.2, user property, `OnPaidEventListener` (tanpa duplikasi) | `analytics/AnalyticsLogger.kt`, `MainActivity.kt`, layar | B1 | STANDARD | event terlihat di DebugView / log | PENDING |
-| B6 | Crashlytics + ANR | Aktifkan collection, custom key `app_version` & `last_screen`, non-fatal di jalur repo | `CreativeIslandHubApplication.kt`, build.gradle | B1 | STANDARD | test crash di debug terkirim | PENDING |
-| B7 | Application class | Inisialisasi analytics/crashlytics + `AppOpenAdManager` (lifecycle) | `CreativeIslandHubApplication.kt` | B1, B5, C3 | STANDARD | app start tanpa crash | PENDING |
+| B5 | Analytics + `AnalyticsLogger` | Screen tracking manual (dedupe), event §13.2, user property, `OnPaidEventListener` (tanpa duplikasi) | `analytics/AnalyticsLogger.kt`, `MainActivity.kt`, layar | B1 | STANDARD | event terlihat di DebugView / log | ✅ COMPLETED (kode + log init; DebugView belum dicek di console) |
+| B6 | Crashlytics + ANR | Aktifkan collection, custom key `app_version` & `last_screen`, non-fatal di jalur repo | `CreativeIslandHubApplication.kt`, build.gradle | B1 | STANDARD | test crash di debug terkirim | ✅ COMPLETED (collection aktif, session terkirim di logcat; test crash manual belum dilakukan) |
+| B7 | Application class | Inisialisasi analytics/crashlytics + `AppOpenAdManager` (lifecycle) | `CreativeIslandHubApplication.kt` | B1, B5, C3 | STANDARD | app start tanpa crash | ✅ COMPLETED (app start & restart tanpa crash di emulator) |
 
 ### M3 — AdMob & UMP ⚡ (C1/C2 boleh paralel dengan M2)
 
 | ID | Task | Detail | File | Dep | Level | Verifikasi | Status |
 |---|---|---|---|---|---|---|---|
-| C1 | Dependency AdMob + UMP | `play-services-ads:23.6.0`, `user-messaging-platform:3.1.0` | `android/app/build.gradle.kts` | M0 (boleh paralel B1) | STANDARD | dependency resolve | PENDING |
-| C2 | Manifest AdMob | `AD_ID`, meta-data App ID via `${admobAppId}`, placeholder debug/release (§12.4), meta analytics auto-screen off; `<property>` AdServices hanya jika merger bentrok | `AndroidManifest.xml` | C1 | STANDARD | `assembleDebug` + `assembleRelease` hijau | PENDING |
-| C3 | Kode iklan | `AdManager` (consent+init+paid listener+`privacyOptionsRequired`+`loadNativeAd`), `AppOpenAdManager` (cap **2 jam**, expiry 4 jam), `AdsConfig` (+`TEST`, `active()`), `BannerAdView`; sambung `AppContainer` (terima `Application`) | `ads/`, `data/model/AdsConfig.kt`, `ui/components/BannerAdView.kt`, `AppContainer.kt` | B3, C1 | STANDARD | unit test `AdsConfig.active()`; build hijau | PENDING |
-| C4 | UMP consent | `requestConsentAndInit` sebelum request iklan; `MobileAds.initialize` hanya bila `canRequestAds()`; `showPrivacyOptionsForm` | `ads/AdManager.kt`, `MainActivity.kt` | C3 | **HIGH** | uji region consent (atau reset consent) + log | PENDING |
-| C5 | Penempatan banner | Banner di **Playlist** & **Favorit** (bawah list, tinggi direservasi); App Open hanya layar Galeri/Favorit & setelah consent; **tidak ada iklan di Player/Settings** | `PlaylistScreen.kt`, `BookmarkScreen.kt`, `MainActivity.kt` | C3, C4, B3 | STANDARD | uji manual tiap layar + screenshot | PENDING |
-| C6 | Frequency cap & lifecycle | App Open **2 jam** antar tayang + expiry 4 jam; banner & native `destroy()`; tidak load saat consent belum ada | `ads/`, `MainActivity.kt` | C3, C9 | STANDARD | uji resume/background berulang | PENDING |
-| C7 | ProGuard | keep `com.google.android.gms.ads.**`, `com.google.android.ump.**` | `proguard-rules.pro` | C3 | STANDARD | `assembleRelease` + iklan tampil di build release | PENDING |
-| C8 | Test vs production ID | `AdsConfig.TEST` dipakai saat `BuildConfig.DEBUG`, production saat release; satu titik pemilihan; App ID manifest placeholder per build type | `AdsConfig.kt`, `build.gradle.kts`, manifest | C3, C2 | STANDARD | grep test ID di release manifest/`BuildConfig` | PENDING |
-| C9 | Native card di Galeri | Salin + adaptasi `NativeAdCard.kt` & `item_native_ad.xml` dari `reference/`: string resource ("Iklan", content description), warna tema, media aspect ratio; sisipkan di `LazyVerticalGrid` dengan `GridItemSpan(maxLineSpan)`; density TD-24; tanpa placeholder saat gagal load; tambah fixture katalog kecil & besar untuk test | `ui/components/NativeAdCard.kt`, `res/layout/item_native_ad.xml`, `GalleryScreen.kt`, `strings.xml`, `androidTest` fixture | C3, C4, C5 | STANDARD | fixture < 6 item (tidak muncul) & ≥ 6 item (muncul); dark mode; destroy saat scroll | PENDING |
+| C1 | Dependency AdMob + UMP | `play-services-ads:23.6.0`, `user-messaging-platform:3.1.0` | `android/app/build.gradle.kts` | M0 (boleh paralel B1) | STANDARD | dependency resolve | ✅ COMPLETED |
+| C2 | Manifest AdMob | `AD_ID`, meta-data App ID via `${admobAppId}`, placeholder debug/release (§12.4), meta analytics auto-screen off; `<property>` AdServices hanya jika merger bentrok | `AndroidManifest.xml` | C1 | STANDARD | `assembleDebug` + `assembleRelease` hijau | ✅ COMPLETED (merger bentrok → `tools:replace` dipasang; manifest release memakai App ID production) |
+| C3 | Kode iklan | `AdManager` (consent+init+paid listener+`privacyOptionsRequired`+`loadNativeAd`), `AppOpenAdManager` (cap **2 jam**, expiry 4 jam), `AdsConfig` (+`TEST`, `active()`), `BannerAdView`; sambung `AppContainer` (terima `Application`) | `ads/`, `data/model/AdsConfig.kt`, `ui/components/BannerAdView.kt`, `AppContainer.kt` | B3, C1 | STANDARD | unit test `AdsConfig.active()`; build hijau | ✅ COMPLETED (unit test `AdsConfigTest` 4 test) |
+| C4 | UMP consent | `requestConsentAndInit` sebelum request iklan; `MobileAds.initialize` hanya bila `canRequestAds()`; `showPrivacyOptionsForm` | `ads/AdManager.kt`, `MainActivity.kt` | C3 | **HIGH** | uji region consent (atau reset consent) + log | ✅ COMPLETED di emulator (form UMP tampil; `Mobile Ads initialized` hanya setelah consent). **U6** tetap perlu untuk message production |
+| C5 | Penempatan banner | Banner di **Playlist** & **Favorit** (bawah list, tinggi direservasi); App Open hanya layar Galeri/Favorit & setelah consent; **tidak ada iklan di Player/Settings** | `PlaylistScreen.kt`, `BookmarkScreen.kt`, `MainActivity.kt` | C3, C4, B3 | STANDARD | uji manual tiap layar + screenshot | ✅ COMPLETED (banner Playlist tampil di emulator; Favorit memakai komponen yang sama) |
+| C6 | Frequency cap & lifecycle | App Open **2 jam** antar tayang + expiry 4 jam; banner & native `destroy()`; tidak load saat consent belum ada | `ads/`, `MainActivity.kt` | C3, C9 | STANDARD | uji resume/background berulang | ✅ COMPLETED (cap 2 jam + expiry 4 jam + gate layar; log `App open skipped` terbukti; tayang App Open belum terlihat karena cap/consent) |
+| C7 | ProGuard | keep `com.google.android.gms.ads.**`, `com.google.android.ump.**` | `proguard-rules.pro` | C3 | STANDARD | `assembleRelease` + iklan tampil di build release | ✅ COMPLETED (`assembleRelease` + R8 hijau; iklan di build release belum diuji karena AAB unsigned, U10) |
+| C8 | Test vs production ID | `AdsConfig.TEST` dipakai saat `BuildConfig.DEBUG`, production saat release; satu titik pemilihan; App ID manifest placeholder per build type | `AdsConfig.kt`, `build.gradle.kts`, manifest | C3, C2 | STANDARD | grep test ID di release manifest/`BuildConfig` | ✅ COMPLETED (manifest release = App ID production; `3940256099942544` = 0 di APK release) |
+| C9 | Native card di Galeri | Salin + adaptasi `NativeAdCard.kt` & `item_native_ad.xml` dari `reference/`: string resource ("Iklan", content description), warna tema, media aspect ratio; sisipkan di `LazyVerticalGrid` dengan `GridItemSpan(maxLineSpan)`; density TD-24; tanpa placeholder saat gagal load; tambah fixture katalog kecil & besar untuk test | `ui/components/NativeAdCard.kt`, `res/layout/item_native_ad.xml`, `GalleryScreen.kt`, `strings.xml`, `androidTest` fixture | C3, C4, C5 | STANDARD | fixture < 6 item (tidak muncul) & ≥ 6 item (muncul); dark mode; destroy saat scroll | ✅ COMPLETED (unit test `NativeAdSlotsTest` 4 test; native test ad tampil dengan label "Iklan", validator AdMob "No implementation issues found"; mode gelap OK) |
 
 ### M4 — Settings & Bahasa Indonesia ⚡ (paralel M2/M3)
 
 | ID | Task | Detail | File | Dep | Level | Verifikasi | Status |
 |---|---|---|---|---|---|---|---|
-| D1 | Audit string Indonesia | Semua teks user-facing di `strings.xml`; tambah string Settings baru; tidak ada English/hardcoded | `res/values/strings.xml`, layar | M0 | STANDARD | grep string hardcoded = kosong; screenshot 5 layar | PENDING |
+| D1 | Audit string Indonesia | Semua teks user-facing di `strings.xml`; tambah string Settings baru; tidak ada English/hardcoded | `res/values/strings.xml`, layar | M0 | STANDARD | grep string hardcoded = kosong; screenshot 5 layar | ✅ COMPLETED (7 string baru; UI di emulator seluruhnya Indonesia) |
 | D2 | Tidak ada pemilih bahasa | Verifikasi tidak ada Language/locale/preferensi bahasa | `SettingsScreen.kt` | — | STANDARD | kode & UI tidak memuat bahasa | ✅ COMPLETED (audit; verifikasi final di F3) |
-| D3 | Light/Dark menyeluruh | Tema Compose sudah; perbaiki splash: `values-night/styles.xml`, warna bar; uji Player & Settings | `values/styles.xml`, `values-night/styles.xml`, `values/colors.xml`, `Theme.kt` | M0 | STANDARD | uji 5 layar di light & dark | PENDING |
-| D4 | Settings lengkap | Section Preferensi (tema) + Legal & Info: Tentang, Versi (`BuildConfig.VERSION_NAME`), Kebijakan Privasi (ACTION_VIEW ke `https://susantohenri.github.io/privacy-policy`), Opsi Privasi (UMP, kondisional) | `SettingsScreen.kt`, `strings.xml` | D1, C3 (opsional) | STANDARD | UI test Settings + buka link di emulator | PENDING |
+| D3 | Light/Dark menyeluruh | Tema Compose sudah; perbaiki splash: `values-night/styles.xml`, warna bar; uji Player & Settings | `values/styles.xml`, `values-night/styles.xml`, `values/colors.xml`, `Theme.kt` | M0 | STANDARD | uji 5 layar di light & dark | ✅ COMPLETED (Galeri + Pengaturan diverifikasi light & dark lewat screenshot; Player/Playlist berbasis hitam) |
+| D4 | Settings lengkap | Section Preferensi (tema) + Legal & Info: Tentang, Versi (`BuildConfig.VERSION_NAME`), Kebijakan Privasi (ACTION_VIEW ke `https://susantohenri.github.io/privacy-policy`), Opsi Privasi (UMP, kondisional) | `SettingsScreen.kt`, `strings.xml` | D1, C3 (opsional) | STANDARD | UI test Settings + buka link di emulator | ✅ COMPLETED (Tentang/Versi 1.0.0/Kebijakan Privasi tampil; 68 instrumentation test hijau) |
 
 ### M5 — Assets & store prep ⚡
 
@@ -647,14 +649,14 @@ ganti ke screenshot manual diam-diam — laporkan dan minta keputusan user.
 
 | Item | Nilai |
 |---|---|
-| Fase proyek | Playbook implementation — **M0/M1 siap, M2–M7 belum** |
-| Milestone saat ini | M0 (preflight di laptop eksekusi) |
-| Task selesai | MVP Fase 0–7 (lihat §16.2); A1–A4, B2, B4, D2 (audit); R1 SKIPPED |
-| Task berikutnya | P1–P7 (preflight) → U5 (Firebase console) → B1/C1 |
-| Level untuk task berikutnya | STANDARD |
-| Task blocked | C3/C4 (U6), E1 (U1), F4 (U3, U4, U10) |
-| Perubahan terakhir | SSoT v2.4: riwayat Fase 0–7, kontrak `data.json`, regression baseline, dan backlog dipulihkan; sisa teks repack/`applicationId` lama dibersihkan; App Open cap **2 jam**; rilis langsung production; katalog remote tidak dijadikan patokan |
-| Hasil testing | Belum ada build/test baru di laptop eksekusi (baseline: build & test MVP pernah hijau di laptop ini, lihat §16) |
+| Fase proyek | Playbook implementation — **M0–M4 selesai; M5 partial; M6/M7 belum** |
+| Milestone saat ini | M5/M6 (assets & review) |
+| Task selesai | MVP Fase 0–7 (§16.2); A1–A4, B1–B7, C1–C9, D1–D4, P1–P7; B2, B4, D2; R1 SKIPPED |
+| Task berikutnya | U1 (icon) → E1; U6 (UMP) → uji App Open; E2/E3; F1 review penuh → F2 → F3 → F4 (U3, U4, U10) |
+| Level untuk task berikutnya | STANDARD (F1/F3 HIGH) |
+| Task blocked | E1 (U1), E3 (butuh data screenshot), F4 (U3, U4, U10), C4 production (U6), E2 approval (U8) |
+| Perubahan terakhir | 2026-12-14: Firebase + AdMob/UMP + banner/native/App Open, Settings lengkap, dark mode splash, warna native (TD-30); build debug/release, 87 unit + 68 instrumentation hijau |
+| Hasil testing | `assembleDebug` ✅, `assembleRelease` ✅ (R8 + lintVital), 87 unit ✅, 68 instrumentation ✅ di emulator; QA manual emulator: galeri, playlist, banner, native, consent, dark mode |
 | Catatan | Video tutorial **tidak perlu**; satu model untuk semua task; QA hanya lokal |
 
 Update setiap task: isi status di §9 + baris STATUS + baris QA_REPORT + timestamp.
@@ -728,7 +730,14 @@ memadatkan dokumen.
 
 | ID | Tanggal | Task | Jenis | Hasil | Bukti | Catatan |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | (diisi saat eksekusi) |
+| T-01 | 2026-12-14 06:10 | P1–P7 | build / unit / instrumented | PASS | `assembleDebug` 32s; 79 unit, 0 gagal (baseline); 68 instrumentation, 0 gagal | Baseline sebelum perubahan |
+| T-02 | 2026-12-14 06:26 | B1, C1, C2 | build | PASS | `assembleDebug` hijau; merger AdServices bentrok → `tools:replace` ditambahkan | Sesuai prediksi C2 |
+| T-03 | 2026-12-14 06:31 | B3, C3, C8 | unit + manifest | PASS | `AdsConfigTest` (4) + `NativeAdSlotsTest` (4); manifest release `~3924794879`, debug `~3347511713`; `grep 3940256099942544` di APK release = 0 | |
+| T-04 | 2026-12-14 06:33 | C4, C5, C9 | manual (emulator) | PASS | Screenshot: form UMP muncul (debug EEA); setelah consent log `Mobile Ads initialized: 4 adapters`; native test ad dengan label "Iklan"; validator AdMob "No implementation issues found"; banner Playlist tampil; mode gelap pada Galeri & Pengaturan | Slot native pertama pernah gagal (`Native failed: 0`), slot berikutnya tayang; tidak ada lubang layout |
+| T-05 | 2026-12-14 06:45 | D1, D3, D4 | manual + UI test | PASS | Screenshot Pengaturan: Tema, Tentang, Aplikasi, Versi aplikasi 1.0.0, Kebijakan Privasi; 68 instrumentation test hijau | "Opsi Privasi" belum terlihat (status consent) |
+| T-06 | 2026-12-14 06:50 | build release | build | PASS | `assembleRelease` 3m50s (R8 + `lintVitalRelease`) | APK unsigned: keystore tidak ada (U10) |
+| T-07 | 2026-12-14 06:52 | F1 (awal) | review | PARTIAL | Finding: (a) native ad kadang gagal `Internal error 0`, retry berikutnya tayang; (b) "Opsi Privasi" bergantung status UMP; (c) README masih menyebut Favorit & iklan "out of scope"; (d) 9 lint warning dependency belum dicek ulang | F1 penuh + F2 menunggu persetujuan user |
+| T-08 | 2026-12-14 06:40 | C9 density | unit | PASS | `NativeAdSlotsTest`: 0/5 item → tanpa iklan; 6–9 item → 1 iklan; 10 → 2; 16/17 → 3 | Sesuai TD-24 |
 
 ---
 

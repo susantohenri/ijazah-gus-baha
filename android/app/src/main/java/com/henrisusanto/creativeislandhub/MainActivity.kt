@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,6 +33,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.henrisusanto.creativeislandhub.ads.AdManager
+import com.henrisusanto.creativeislandhub.analytics.AnalyticsLogger
+import com.henrisusanto.creativeislandhub.data.model.AdsConfig
 import com.henrisusanto.creativeislandhub.data.repository.ThemeMode
 import com.henrisusanto.creativeislandhub.ui.bookmark.BookmarkScreen
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
@@ -46,10 +50,19 @@ import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val themePreferenceStore =
-            (application as CreativeIslandHubApplication).container.themePreferenceStore
+        val container = (application as CreativeIslandHubApplication).container
+        val themePreferenceStore = container.themePreferenceStore
+
+        // UMP consent must finish before any ad request (C4).
+        container.adManager.requestConsentAndInit(this) {
+            container.adManager.initializeMobileAds()
+            container.appOpenAdManager.loadAd()
+        }
+
         setContent {
             val themeMode by themePreferenceStore.themeMode.collectAsStateWithLifecycle()
+            val adsConfig by container.adsConfig.collectAsStateWithLifecycle()
+            val showPrivacyOptions = container.adManager.privacyOptionsRequired()
             IjazahGusBahaTheme(themeMode = themeMode) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -58,7 +71,22 @@ class MainActivity : ComponentActivity() {
                     AppNavigation(
                         galleryViewModel = rememberGalleryViewModel(),
                         themeMode = themeMode,
-                        onThemeModeChange = themePreferenceStore::setThemeMode,
+                        onThemeModeChange = { mode ->
+                            themePreferenceStore.setThemeMode(mode)
+                            AnalyticsLogger.logThemeChange(mode.name.lowercase())
+                        },
+                        adsConfig = adsConfig,
+                        adManager = container.adManager,
+                        showPrivacyOptions = showPrivacyOptions,
+                        onShowPrivacyOptions = {
+                            container.adManager.showPrivacyOptionsForm(this@MainActivity)
+                        },
+                        onScreenChanged = { route ->
+                            // TD-06: app open ads only on Galeri and Favorit.
+                            container.appOpenAdManager.canShowAd = {
+                                route == NavRoutes.GALLERY || route == NavRoutes.BOOKMARKS
+                            }
+                        },
                     )
                 }
             }
@@ -72,12 +100,30 @@ fun AppNavigation(
     playerContent: (@Composable (Modifier) -> Unit)? = null,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    adsConfig: AdsConfig = AdsConfig.TEST.copy(isAdsEnabled = false),
+    adManager: AdManager? = null,
+    showPrivacyOptions: Boolean = false,
+    onShowPrivacyOptions: () -> Unit = {},
+    onScreenChanged: (String?) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute == NavRoutes.GALLERY ||
         currentRoute == NavRoutes.BOOKMARKS
+
+    val screenName = when (currentRoute) {
+        NavRoutes.GALLERY -> "gallery"
+        NavRoutes.BOOKMARKS -> "bookmarks"
+        NavRoutes.SETTINGS -> "settings"
+        NavRoutes.PLAYLIST -> "playlist"
+        NavRoutes.PLAYER -> "player"
+        else -> currentRoute.orEmpty()
+    }
+    LaunchedEffect(screenName) {
+        AnalyticsLogger.logScreenView(screenName)
+        onScreenChanged(currentRoute)
+    }
 
     Scaffold(
         bottomBar = {
@@ -97,21 +143,36 @@ fun AppNavigation(
             composable(NavRoutes.GALLERY) {
                 GalleryScreen(
                     onGalleryClick = { galleryId ->
+                        AnalyticsLogger.logSelectGallery(galleryId)
                         navController.navigate(NavRoutes.playlist(galleryId))
                     },
                     onPlayVideo = { galleryId, videoIndex ->
+                        val videoId = galleryViewModel.videoIdAt(galleryId, videoIndex)
+                        AnalyticsLogger.logSelectVideo(
+                            galleryId = galleryId,
+                            videoId = videoId.orEmpty(),
+                            source = NavRoutes.SOURCE_GALLERY,
+                        )
                         navController.navigate(
                             NavRoutes.player(galleryId, videoIndex),
                         )
                     },
                     viewModel = galleryViewModel,
                     onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
+                    isAdsEnabled = adsConfig.isAdsEnabled,
+                    nativeAdUnitId = adsConfig.nativeAdUnitId,
+                    adManager = adManager,
                 )
             }
 
             composable(NavRoutes.BOOKMARKS) {
                 BookmarkScreen(
                     onVideoClick = { galleryId, videoIndex ->
+                        AnalyticsLogger.logSelectVideo(
+                            galleryId = galleryId,
+                            videoId = galleryViewModel.videoIdAt(galleryId, videoIndex).orEmpty(),
+                            source = NavRoutes.SOURCE_BOOKMARKS,
+                        )
                         navController.navigate(
                             NavRoutes.player(
                                 galleryId = galleryId,
@@ -122,6 +183,8 @@ fun AppNavigation(
                     },
                     viewModel = galleryViewModel,
                     onOpenSettings = { navController.navigate(NavRoutes.SETTINGS) },
+                    isAdsEnabled = adsConfig.isAdsEnabled,
+                    bannerAdUnitId = adsConfig.bannerAdUnitId,
                 )
             }
 
@@ -130,6 +193,8 @@ fun AppNavigation(
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
                     onBack = { navController.popBackStack() },
+                    showPrivacyOptions = showPrivacyOptions,
+                    onShowPrivacyOptions = onShowPrivacyOptions,
                 )
             }
 
@@ -146,11 +211,19 @@ fun AppNavigation(
                     galleryId = galleryId,
                     onBack = { navController.popBackStack() },
                     onVideoClick = { selectedGalleryId, videoIndex ->
+                        AnalyticsLogger.logSelectVideo(
+                            galleryId = selectedGalleryId,
+                            videoId = galleryViewModel.videoIdAt(selectedGalleryId, videoIndex)
+                                .orEmpty(),
+                            source = "playlist",
+                        )
                         navController.navigate(
                             NavRoutes.player(selectedGalleryId, videoIndex),
                         )
                     },
                     viewModel = galleryViewModel,
+                    isAdsEnabled = adsConfig.isAdsEnabled,
+                    bannerAdUnitId = adsConfig.bannerAdUnitId,
                 )
             }
 

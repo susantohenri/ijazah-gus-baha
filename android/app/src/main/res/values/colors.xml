@@ -1,4 +1,10 @@
 <resources>
     <color name="purple_500">#FF6200EE</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+
+    <color name="ad_accent">#FF6200EE</color>
+    <color name="ad_on_accent">#FFFFFFFF</color>
+    <color name="ad_primary_text">#FF1A1A1A</color>
+    <color name="ad_secondary_text">#FF5F5F5F</color>
 </resources>

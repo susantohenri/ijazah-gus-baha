@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.henrisusanto.creativeislandhub.analytics.AnalyticsLogger
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.repository.BookmarkStore
 import com.henrisusanto.creativeislandhub.data.repository.BookmarkedVideo
@@ -94,6 +95,12 @@ class GalleryViewModel(
     /** Adds the video to Favorit when it is not saved yet, removes it otherwise. */
     fun toggleBookmark(galleryId: String, videoId: String) {
         if (galleryId.isBlank() || videoId.isBlank()) return
+        val wasBookmarked = isBookmarked(galleryId, videoId)
+        AnalyticsLogger.logBookmark(
+            action = if (wasBookmarked) "bookmark_remove" else "bookmark_add",
+            galleryId = galleryId,
+            videoId = videoId,
+        )
         bookmarkStore?.toggle(
             BookmarkedVideo(
                 galleryId = galleryId,
@@ -105,6 +112,16 @@ class GalleryViewModel(
 
     fun isBookmarked(galleryId: String, videoId: String): Boolean =
         bookmarks.value.any { it.galleryId == galleryId && it.videoId == videoId }
+
+    /** Video id of [videoIndex] in [galleryId], for analytics and navigation. */
+    fun videoIdAt(galleryId: String, videoIndex: Int): String? {
+        val state = _uiState.value as? GalleryUiState.Success ?: return null
+        return state.galleries
+            .firstOrNull { gallery -> gallery.id == galleryId }
+            ?.videos
+            ?.getOrNull(videoIndex)
+            ?.id
+    }
 
     /**
      * Marks [galleryId] as opened.

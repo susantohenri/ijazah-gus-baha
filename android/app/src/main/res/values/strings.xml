@@ -47,4 +47,13 @@
     <string name="theme_mode_system">Auto</string>
     <string name="theme_mode_light">Terang</string>
     <string name="theme_mode_dark">Gelap</string>
+    <string name="settings_about_section">Tentang</string>
+    <string name="settings_about_app">Aplikasi</string>
+    <string name="settings_version">Versi aplikasi</string>
+    <string name="settings_privacy_policy">Kebijakan Privasi</string>
+    <string name="settings_privacy_options">Opsi Privasi</string>
+    <string name="privacy_policy_url">https://susantohenri.github.io/privacy-policy</string>
+    <string name="privacy_policy_open_failed">Tidak dapat membuka browser.</string>
+    <string name="ad_label">Iklan</string>
+    <string name="ad_icon_description">Ikon pengiklan</string>
 </resources>

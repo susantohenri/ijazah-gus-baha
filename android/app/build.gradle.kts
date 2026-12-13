@@ -3,13 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 import java.io.File
 import java.util.Properties
 
 val contentUrl = (findProperty("CONTENT_URL") as String?)
-    ?: "https://raw.githubusercontent.com/susantohenri/ijazah-gus-baha/main/data.json"
+    ?: "https://raw.githubusercontent.com/susantohenri/sakubers-story/main/data.json"
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -20,6 +22,9 @@ val keystoreProperties = Properties().apply {
 val releaseStoreFile = keystoreProperties.getProperty("storeFile")
     ?.let { path -> File(path).takeIf { it.isAbsolute } ?: rootProject.file(path) }
 val useReleaseSigning = releaseStoreFile?.exists() == true
+
+val TEST_ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
+val PRODUCTION_ADMOB_APP_ID = "ca-app-pub-3360913653749022~3924794879"
 
 android {
     namespace = "com.henrisusanto.creativeislandhub"
@@ -34,6 +39,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CONTENT_URL", "\"$contentUrl\"")
+
+        // AdMob App ID cannot change at runtime, so debug and release get their own.
+        manifestPlaceholders["admobAppId"] = TEST_ADMOB_APP_ID
     }
 
     signingConfigs {
@@ -48,7 +56,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = TEST_ADMOB_APP_ID
+        }
         release {
+            manifestPlaceholders["admobAppId"] = PRODUCTION_ADMOB_APP_ID
             signingConfig = if (useReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -109,6 +121,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+    implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-config")
+    implementation("com.google.firebase:firebase-crashlytics")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

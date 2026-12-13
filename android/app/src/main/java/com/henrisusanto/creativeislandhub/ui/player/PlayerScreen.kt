@@ -67,6 +67,7 @@ import com.henrisusanto.creativeislandhub.viewmodel.PlayerEffect
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerPlaybackState
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerQueueItem
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerUiState
+import com.henrisusanto.creativeislandhub.analytics.AnalyticsLogger
 import com.henrisusanto.creativeislandhub.viewmodel.PlayerViewModel
 import kotlinx.coroutines.flow.collectLatest
 
@@ -267,6 +268,29 @@ fun PlayerScreenContent(
             recordedVideoId = video.id
             onVideoPlaying(uiState.galleryId, video)
         }
+        if (video != null) {
+            when (uiState.playbackState) {
+                PlayerPlaybackState.PLAYING -> AnalyticsLogger.logVideoState(
+                    event = "video_play",
+                    galleryId = uiState.galleryId,
+                    videoId = video.id,
+                )
+
+                PlayerPlaybackState.PAUSED -> AnalyticsLogger.logVideoState(
+                    event = "video_pause",
+                    galleryId = uiState.galleryId,
+                    videoId = video.id,
+                )
+
+                else -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(uiState.error, uiState.currentVideo?.id) {
+        val error = uiState.error ?: return@LaunchedEffect
+        val videoId = uiState.currentVideo?.id ?: return@LaunchedEffect
+        AnalyticsLogger.logVideoError(uiState.galleryId, videoId, error.code)
     }
 
     var customView by remember { mutableStateOf<View?>(null) }
@@ -309,6 +333,11 @@ fun PlayerScreenContent(
                 }
 
                 is PlayerEffect.VideoCompleted -> {
+                    AnalyticsLogger.logVideoState(
+                        event = "video_complete",
+                        galleryId = effect.galleryId,
+                        videoId = effect.videoId,
+                    )
                     onVideoCompleted(effect.galleryId, effect.videoId)
                 }
             }

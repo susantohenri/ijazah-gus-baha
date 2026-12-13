@@ -1,5 +1,6 @@
 package com.henrisusanto.creativeislandhub.data.repository
 
+import com.henrisusanto.creativeislandhub.analytics.AnalyticsLogger
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.model.GalleryResponse
 import com.henrisusanto.creativeislandhub.data.model.SUPPORTED_SCHEMA_VERSION
@@ -75,6 +76,8 @@ class RemoteContentRepository(
     }
 
     private fun cachedOrFailure(cause: Throwable): ContentResult {
+        // Sanitized non-fatal: the class name only, never the URL (TD-18).
+        AnalyticsLogger.recordNonFatal("content_network", cause.javaClass.simpleName)
         val cachedPayload = cache?.read() ?: return ContentResult.Failure(ContentError.Network(cause))
         val cached = parse(cachedPayload)
         return if (cached is ContentResult.Success) {
@@ -88,8 +91,10 @@ class RemoteContentRepository(
         val response = try {
             json.decodeFromString(GalleryResponse.serializer(), payload)
         } catch (e: SerializationException) {
+            AnalyticsLogger.recordNonFatal("content_parse", e.message)
             return ContentResult.Failure(ContentError.Parse(e))
         } catch (e: IllegalArgumentException) {
+            AnalyticsLogger.recordNonFatal("content_parse", e.message)
             return ContentResult.Failure(ContentError.Parse(e))
         }
 

@@ -1,6 +1,8 @@
 package com.henrisusanto.creativeislandhub.ui.gallery
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -41,12 +44,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henrisusanto.creativeislandhub.R
+import com.henrisusanto.creativeislandhub.ads.AdManager
+import com.henrisusanto.creativeislandhub.analytics.AnalyticsLogger
 import com.henrisusanto.creativeislandhub.data.model.Gallery
 import com.henrisusanto.creativeislandhub.data.repository.CompletedVideo
 import com.henrisusanto.creativeislandhub.data.repository.WatchedVideo
@@ -54,6 +60,7 @@ import com.henrisusanto.creativeislandhub.ui.common.EmptyState
 import com.henrisusanto.creativeislandhub.ui.common.ErrorState
 import com.henrisusanto.creativeislandhub.ui.common.Thumbnail
 import com.henrisusanto.creativeislandhub.ui.common.message
+import com.henrisusanto.creativeislandhub.ui.components.NativeAdCard
 import com.henrisusanto.creativeislandhub.ui.common.rememberGalleryViewModel
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryUiState
 import com.henrisusanto.creativeislandhub.viewmodel.GalleryViewModel
@@ -67,6 +74,9 @@ fun GalleryScreen(
     },
     viewModel: GalleryViewModel = rememberGalleryViewModel(),
     onOpenSettings: () -> Unit = {},
+    isAdsEnabled: Boolean = false,
+    nativeAdUnitId: String? = null,
+    adManager: AdManager? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lastWatched by viewModel.lastWatched.collectAsStateWithLifecycle()
@@ -80,7 +90,13 @@ fun GalleryScreen(
                 title = {
                     GallerySearchField(
                         query = query,
-                        onQueryChange = { query = it },
+                        onQueryChange = { newQuery -> query = newQuery },
+                        onSearch = { submitted ->
+                            // Only the length is sent, never the text (TD-10).
+                            if (submitted.isNotBlank()) {
+                                AnalyticsLogger.logSearch(submitted.trim().length)
+                            }
+                        },
                     )
                 },
                 actions = {
@@ -151,6 +167,11 @@ fun GalleryScreen(
                             }
                         },
                         onGalleryListClick = { gallery -> onGalleryClick(gallery.id) },
+                        isAdsEnabled = isAdsEnabled &&
+                            adManager != null &&
+                            !nativeAdUnitId.isNullOrBlank(),
+                        adManager = adManager,
+                        nativeAdUnitId = nativeAdUnitId,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -172,6 +193,7 @@ fun GalleryScreen(
 private fun GallerySearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    onSearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
@@ -201,6 +223,8 @@ private fun GallerySearchField(
         },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
     )
 }
 
@@ -244,13 +268,49 @@ private fun moveLastWatchedFirst(
     }
 }
 
+/**
+ * Ad density rule (TD-24): ads only with 6 or more galleries, after the second
+ * gallery and then every 6 galleries, and never after the last one.
+ */
+internal fun nativeAdSlotIndexes(itemCount: Int): Set<Int> {
+    if (itemCount < MIN_GALLERIES_FOR_ADS) return emptySet()
+    val slots = mutableSetOf<Int>()
+    var index = 2
+    while (index < itemCount - 1) {
+        slots += index
+        index += AD_INTERVAL
+    }
+    return slots
+}
+
+private const val MIN_GALLERIES_FOR_ADS = 6
+private const val AD_INTERVAL = 6
+
+private sealed interface GalleryGridEntry {
+    data class Card(val gallery: Gallery) : GalleryGridEntry
+    data class Ad(val slot: Int) : GalleryGridEntry
+}
+
 @Composable
 private fun GalleryGrid(
     galleries: List<Gallery>,
     onGalleryClick: (Gallery) -> Unit,
     onGalleryListClick: (Gallery) -> Unit,
+    isAdsEnabled: Boolean,
+    adManager: AdManager?,
+    nativeAdUnitId: String?,
     modifier: Modifier = Modifier,
 ) {
+    val entries = remember(galleries, isAdsEnabled, nativeAdUnitId) {
+        val slots = if (isAdsEnabled) nativeAdSlotIndexes(galleries.size) else emptySet()
+        buildList {
+            galleries.forEachIndexed { index, gallery ->
+                add(GalleryGridEntry.Card(gallery))
+                if (index in slots) add(GalleryGridEntry.Ad(index))
+            }
+        }
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(1),
         modifier = modifier.fillMaxSize(),
@@ -258,12 +318,28 @@ private fun GalleryGrid(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(galleries, key = { it.id }) { gallery ->
-            GalleryCard(
-                gallery = gallery,
-                onClick = { onGalleryClick(gallery) },
-                onListClick = { onGalleryListClick(gallery) },
-            )
+        entries.forEach { entry ->
+            when (entry) {
+                is GalleryGridEntry.Card -> item(key = "gallery_${entry.gallery.id}") {
+                    GalleryCard(
+                        gallery = entry.gallery,
+                        onClick = { onGalleryClick(entry.gallery) },
+                        onListClick = { onGalleryListClick(entry.gallery) },
+                    )
+                }
+
+                is GalleryGridEntry.Ad -> item(
+                    key = "native_ad_${entry.slot}",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    if (adManager != null && nativeAdUnitId != null) {
+                        NativeAdCard(
+                            adUnitId = nativeAdUnitId,
+                            adManager = adManager,
+                        )
+                    }
+                }
+            }
         }
     }
 }
