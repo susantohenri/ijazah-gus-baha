@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "215024871022",
+    "project_id": "tempat-sambung",
+    "storage_bucket": "tempat-sambung.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215024871022:android:dba99ea1af5c41413a287f",
+        "android_client_info": {
+          "package_name": "com.henrisusanto.asmaulhusnamemorypractice"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQZUHmCxWU8xAlo2C27vEU5DpxodhvatE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215024871022:android:119f3a721402b9f63a287f",
+        "android_client_info": {
+          "package_name": "com.henrisusanto.creativeislandhub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQZUHmCxWU8xAlo2C27vEU5DpxodhvatE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215024871022:android:251107c46ac79d8c3a287f",
+        "android_client_info": {
+          "package_name": "com.niatmandiwajib.ghusl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQZUHmCxWU8xAlo2C27vEU5DpxodhvatE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

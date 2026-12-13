@@ -170,6 +170,42 @@ The application must use an officially supported YouTube playback integration.
 - Admin dashboard.
 - Backend infrastructure.
 
+## Dokumentasi & Tracking Pengembangan
+
+Project ini menggunakan dua file markdown untuk melacak perkembangan aplikasi. AI agent berikutnya harus mengikuti aturan ini:
+
+### `EXECUTION_PLAN.md` — Tracker Pengembangan Besar (Milestone/Fase)
+
+Digunakan untuk perencanaan dan pelaporan implementasi skala besar yang melibatkan banyak file, fase, atau milestone.
+
+**Konten yang masuk ke sini:**
+- Rencana eksekusi fase rilis (Fase 1–7 sesuai playbook `STANDAR_APP.md`)
+- Implementasi fitur besar (Firebase, AdMob, UMP, localization, dll.)
+- Perubahan arsitektur dan keputusan teknis
+- Persiapan rilis ke Google Play Store (AAB, signing, Play Console)
+
+**Setiap entri harus mencakup:** fase/milestone, tugas spesifik, gate/acceptance criteria, dan status (selesai/belum/tentanggan).
+
+### `WORKLOG.md` — Tracker Pengembangan Kecil (Harian/Incremental)
+
+Digunakan untuk catatan perubahan kecil sehari-hari yang telah diimplementasikan.
+
+**Konten yang masuk ke sini:**
+- Perbaikan UI kecil (judul, layout, warna, posisi elemen)
+- Penambahan fitur ringan (search bar, filter, gesture swipe, auto-next)
+- Perbaikan bug kecil dan refactoring sederhana
+- Verifikasi build dan test setelah setiap perubahan
+
+**Setiap entri harus mencakup:** tanggal, deskripsi perubahan, file yang diubah, dan hasil verifikasi (misal: `./gradlew :app:testDebugUnitTest` lulus).
+
+### Aturan untuk AI Agent Berikutnya
+
+1. **Implementasi playbook besar** → masuk ke `EXECUTION_PLAN.md`
+2. **Perubahan kecil/insidental berikutnya** → masuk ke `WORKLOG.md`
+3. Jangan mencampur keduanya. Jika perubahan berskala besar (multi-fase, banyak file, atau melibatkan keputusan arsitektur), gunakan `EXECUTION_PLAN.md`. Jika perubahan kecil (satu layar, satu fitur ringan, atau perbaikan bug), gunakan `WORKLOG.md`.
+4. Selalu sertakan verifikasi build/test di setiap entri.
+5. Jangan menghapus riwayat entri yang sudah ada di kedua file.
+
 ## License
 
 For project development and educational purposes. YouTube content remains the property of its respective owners.
