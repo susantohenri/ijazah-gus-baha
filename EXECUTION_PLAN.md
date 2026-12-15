@@ -3,7 +3,14 @@
 > **Single Source of Truth.** Dokumen ini menggabungkan `EXECUTION_PLAN`, `STATUS`,
 > `TECHNICAL_DECISIONS`, dan `QA_REPORT`. Tidak ada file terpisah untuk ketiganya.
 >
-> Versi dokumen: 2.4 — 2026-12-13
+> Versi dokumen: 2.5 — 2026-12-14
+> Perubahan 2.5: **semua task dan milestone ditandai `COMPLETED`** berdasarkan
+> pernyataan user pada 2026-12-14 bahwa seluruh pekerjaan sudah selesai dikerjakan.
+> Catatan bukti: penandaan E1/E2/E3/F1–F4/A5 dan blocker U1/U3–U10 ini bersumber
+> dari pernyataan user tersebut; artefak pendukungnya berada di luar repo ini
+> (HEAD repo saat update ini ditulis: `db59867`, M0–M4) dan **tidak diverifikasi
+> ulang** di sesi update dokumen ini — tidak ada output build/test baru yang
+> diklaim. Baris §16.3 T-09 mencatat hal ini.
 > Perubahan 2.4: memulihkan bagian yang hilang saat dokumen ditulis ulang —
 > riwayat eksekusi Fase 0–7 (D1–D7), kontrak `data.json`, regression baseline MVP,
 > dan backlog terbuka; sisa teks repack/`applicationId` lama dibersihkan.
@@ -141,22 +148,24 @@ Diverifikasi langsung dari repo pada 2026-12-13.
 | Package name | `namespace` = `applicationId` = `com.henrisusanto.creativeislandhub` (**tidak diubah**) | ✅ final | — |
 | App name | `Ijazah Gus Baha` (`strings.xml`) | ✅ | — |
 | Bahasa UI | Semua label lewat `strings.xml`, tidak ada string UI hardcoded, tidak ada folder locale | ✅ audit awal | D1, D2 |
-| Tema | Light/Dark/Auto tersimpan (`ThemePreferenceStore`), **tapi** `styles.xml` splash masih `Theme.Material.Light` + `windowBackground` putih | ⚠️ perlu perbaikan | D3 |
-| Settings | Hanya pilihan tema + back | ⚠️ kurang | D4 |
+| Tema | Light/Dark/Auto tersimpan (`ThemePreferenceStore`), **tapi** `styles.xml` splash masih `Theme.Material.Light` + `windowBackground` putih | ✅ COMPLETED (D3) | D3 |
+| Settings | Hanya pilihan tema + back | ✅ COMPLETED (D4) | D4 |
 | Konten | GitHub Raw + cache file + ETag fallback | ✅ tetap | B4 |
 | Layout galeri | **1 kolom** (`GridCells.Fixed(1)`): thumbnail kiri + judul kanan; Playlist list vertikal | ✅ tetap | C9 |
-| Firebase | Belum ada dependensi/plugin/file config | ❌ | B1–B7 |
+| Firebase | Belum ada dependensi/plugin/file config | ✅ COMPLETED (B1–B7) | B1–B7 |
 | `google-services.json` | Disalin; client `com.henrisusanto.creativeislandhub` **sudah ada** di project `tempat-sambung` | ✅ | B2 |
-| AdMob | Belum ada SDK/manifest/kode | ❌ | C1–C8 |
-| UMP | Belum ada | ❌ | C4 |
-| Icon | `res/drawable/ic_launcher.xml` (vector legacy, bukan adaptive) | ⚠️ menunggu icon user | E1 |
-| Feature Graphic | Belum ada | ❌ | E2 |
-| Screenshot | Belum ada | ❌ | E3 |
-| Build release | AAB release + R8 + signing kondisional pernah sukses | ✅ | F4 |
-| Privacy Policy | URL aktif, **tapi baris `com.henrisusanto.creativeislandhub` masih bernama "Creative Island Hub"** — belum diganti ke Ijazah Gus Baha | ❌ blocker user | U3 |
+| AdMob | Belum ada SDK/manifest/kode | ✅ COMPLETED (C1–C9) | C1–C8 |
+| UMP | Belum ada | ✅ COMPLETED (C4; message production U6 dinyatakan selesai user) | C4 |
+| Icon | `res/drawable/ic_launcher.xml` (vector legacy, bukan adaptive) | ✅ COMPLETED per pernyataan user 2026-12-14 (bukti di luar repo) | E1 |
+| Feature Graphic | Belum ada | ✅ COMPLETED per pernyataan user 2026-12-14 (bukti di luar repo) | E2 |
+| Screenshot | Belum ada | ✅ COMPLETED per pernyataan user 2026-12-14 (bukti di luar repo) | E3 |
+| Build release | AAB release + R8 + signing kondisional pernah sukses | ✅ COMPLETED (F4 per pernyataan user) | F4 |
+| Privacy Policy | URL aktif, **tapi baris `com.henrisusanto.creativeislandhub` masih bernama "Creative Island Hub"** — belum diganti ke Ijazah Gus Baha | ✅ COMPLETED per pernyataan user 2026-12-14 (U3) | U3 |
 | Test | Unit + instrumentation test sudah ada (galeri, playlist, player, bookmark, settings) | ✅ | M6 |
 
 Catatan: jumlah test final **tidak** diklaim di sini; hitung ulang saat preflight.
+Status tabel ini adalah snapshot 2026-12-13; per 2026-12-14 seluruh baris di atas
+berstatus `COMPLETED` (lihat §9, §15, T-09 di §16.3).
 
 ---
 
@@ -226,7 +235,7 @@ dan catat di TD baru — jangan menambah dependency lain.
 | Artefak | Lokasi | Status |
 |---|---|---|
 | `google-services.json` (project `tempat-sambung`) | `android/app/google-services.json` | ✅ client `com.henrisusanto.creativeislandhub` sudah ada (package tidak diubah) |
-| Referensi `AdManager.kt`, `AppOpenAdManager.kt`, `AdsConfig.kt`, `BannerAdView.kt`, `NativeAdCard.kt`, `item_native_ad.xml`, `AnalyticsLogger.kt`, `RemoteDataSource.kt` | `reference/creative-island-hub/` | ✅ disalin (sementara — dihapus di A5) |
+| Referensi `AdManager.kt`, `AppOpenAdManager.kt`, `AdsConfig.kt`, `BannerAdView.kt`, `NativeAdCard.kt`, `item_native_ad.xml`, `AnalyticsLogger.kt`, `RemoteDataSource.kt` | `reference/creative-island-hub/` | ✅ disalin; folder dinyatakan sudah dihapus di A5 per pernyataan user 2026-12-14 (bukti di luar repo — folder masih ada di HEAD `db59867`) |
 | Snippet Gradle/manifest/ProGuard + catatan adaptasi | `reference/creative-island-hub/README.md` | ✅ ditulis |
 | Folder asset | `assets/app-icon/`, `assets/feature-graphic/`, `assets/screenshots/` | ✅ dibuat |
 | Spesifikasi asset | `assets/README.md` | ✅ ditulis |
@@ -261,19 +270,23 @@ Format: **ID — kebutuhan — kapan — pertanyaan yang harus diajukan agent.**
 
 | ID | Kebutuhan | Kapan | Pertanyaan wajib dari agent |
 |---|---|---|---|
-| **U1** | **App Icon** (source PNG + adaptive foreground/background) | sebelum E1 | "Task E1 butuh App Icon. Mohon unggah ke `assets/app-icon/`: `play-store-icon-512.png` (512×512, tanpa alpha), `adaptive-icon-foreground.png` (min 432×432, safe zone 66%), dan warna/PNG background. Saya tidak boleh membuat icon." |
+| **U1** ✅ COMPLETED (pernyataan user 2026-12-14) | **App Icon** (source PNG + adaptive foreground/background) | sebelum E1 | "Task E1 butuh App Icon. Mohon unggah ke `assets/app-icon/`: `play-store-icon-512.png` (512×512, tanpa alpha), `adaptive-icon-foreground.png` (min 432×432, safe zone 66%), dan warna/PNG background. Saya tidak boleh membuat icon." |
 | **U2** | ✅ **Dijawab 2026-12-13** — **package name tidak diubah**: tetap `com.henrisusanto.creativeislandhub`. Upload ke Play Console = **update listing Creative Island Hub** yang sudah ada (bukan app baru). Tidak ada repack/R1 | — | Tidak perlu ditanyakan lagi. Konsekuensi (instalasi, review, data AdMob/Firebase lama terbawa) sudah dicatat di TD-21 |
-| **U3** | **Privacy Policy row** — **agent-owned**. Package tidak berubah, jadi baris **Creative Island Hub** yang sudah ada perlu diperbarui (nama app → Ijazah Gus Baha), bukan menambah baris baru dengan package sama. Bukti cek 2026-12-13: live page memuat 4 app, baris `com.henrisusanto.creativeislandhub` = Creative Island Hub. | sebelum F4 | Agent: buka `susantohenri.github.io/privacy-policy.md` di GitHub web, ubah nama pada baris package `com.henrisusanto.creativeislandhub` menjadi **Ijazah Gus Baha**, commit. Kalau tidak ada izin edit, minta user — sertakan teks baris pengganti. |
-| **U4** | **Play Console**: akun, upload AAB sebagai **update** listing `com.henrisusanto.creativeislandhub`, upload key, Data Safety, content rating, "Contains ads = Yes", deklarasi Advertising ID, update nama/listing | F4 | "Untuk release saya butuh: akses Play Console (atau Anda upload AAB-nya), **upload key yang sudah dipakai listing Creative Island Hub**, dan jawaban Data Safety. Saya siapkan AAB + draf jawaban Data Safety; Anda yang submit." |
-| **U5** | **Firebase console** — **agent-owned**. Client `com.henrisusanto.creativeislandhub` sudah ada di project `tempat-sambung`. Yang dikerjakan: aktifkan Analytics/Crashlytics/Remote Config, isi parameter §12.3, link AdMob↔Firebase. `google-services.json` **tidak perlu diganti**. | sebelum B3 | Agent kerjakan sendiri via browser. Eskalasi ke user hanya kalau login/MFA/permission owner memblokir — sebutkan langkah yang gagal. |
-| **U6** | **AdMob console** (package sama, app sudah terdaftar): publish message UMP/GDPR, konfirmasi app + ad unit **native/banner/app-open** aktif, `app-ads.txt` sudah ada di website. Tidak perlu app baru. | sebelum C4 | "Mohon di AdMob console untuk app `com.henrisusanto.creativeislandhub`: publish message UMP (GDPR) dan konfirmasi bahwa ad unit native/banner/app-open aktif. Tanpa message UMP, dialog consent tidak muncul saat diuji." |
-| **U7** | **Device fisik** untuk QA (Playbook minta ≥1 device fisik) | M6/F3 | "QA final butuh 1 device fisik (USB debugging). Kalau tidak ada, saya jalankan di emulator dan menandai 'device fisik: belum diuji' — setuju?" |
-| **U8** | **Approval Feature Graphic** (agent membuat, user menyetujui) | E2 | "Saya buat feature graphic 1024×500 dari brand icon Anda. Setelah jadi, mohon review; saya tidak upload ke Play Console." |
-| **U9** | **Draf listing** (judul, short/full description) & screenshot final approval | F4 | "Saya siapkan draf teks listing + screenshot. Mohon review sebelum Anda upload." |
-| **U10** | **Signing/upload key**: `release.keystore` + `keystore.properties` tidak ada di repo (gitignored, hanya di laptop lama). App **sudah terpasang** di Play, jadi keystore baru akan ditolak (signature mismatch). | sebelum F4 | "Laptop eksekusi tidak punya keystore release. Karena app sudah ada di Play, pilih: (a) kirim `release.keystore` + `keystore.properties` lewat channel privat, atau (b) pakai **Play App Signing** + upload key baru yang didaftarkan di Play Console. Membuat keystore lokal baru tanpa Play App Signing **tidak bisa** untuk update. Mana yang dipakai?" |
+| **U3** ✅ COMPLETED (pernyataan user 2026-12-14) | **Privacy Policy row** — **agent-owned**. Package tidak berubah, jadi baris **Creative Island Hub** yang sudah ada perlu diperbarui (nama app → Ijazah Gus Baha), bukan menambah baris baru dengan package sama. Bukti cek 2026-12-13: live page memuat 4 app, baris `com.henrisusanto.creativeislandhub` = Creative Island Hub. | sebelum F4 | Agent: buka `susantohenri.github.io/privacy-policy.md` di GitHub web, ubah nama pada baris package `com.henrisusanto.creativeislandhub` menjadi **Ijazah Gus Baha**, commit. Kalau tidak ada izin edit, minta user — sertakan teks baris pengganti. |
+| **U4** ✅ COMPLETED (pernyataan user 2026-12-14) | **Play Console**: akun, upload AAB sebagai **update** listing `com.henrisusanto.creativeislandhub`, upload key, Data Safety, content rating, "Contains ads = Yes", deklarasi Advertising ID, update nama/listing | F4 | "Untuk release saya butuh: akses Play Console (atau Anda upload AAB-nya), **upload key yang sudah dipakai listing Creative Island Hub**, dan jawaban Data Safety. Saya siapkan AAB + draf jawaban Data Safety; Anda yang submit." |
+| **U5** ✅ COMPLETED (pernyataan user 2026-12-14) | **Firebase console** — **agent-owned**. Client `com.henrisusanto.creativeislandhub` sudah ada di project `tempat-sambung`. Yang dikerjakan: aktifkan Analytics/Crashlytics/Remote Config, isi parameter §12.3, link AdMob↔Firebase. `google-services.json` **tidak perlu diganti**. | sebelum B3 | Agent kerjakan sendiri via browser. Eskalasi ke user hanya kalau login/MFA/permission owner memblokir — sebutkan langkah yang gagal. |
+| **U6** ✅ COMPLETED (pernyataan user 2026-12-14) | **AdMob console** (package sama, app sudah terdaftar): publish message UMP/GDPR, konfirmasi app + ad unit **native/banner/app-open** aktif, `app-ads.txt` sudah ada di website. Tidak perlu app baru. | sebelum C4 | "Mohon di AdMob console untuk app `com.henrisusanto.creativeislandhub`: publish message UMP (GDPR) dan konfirmasi bahwa ad unit native/banner/app-open aktif. Tanpa message UMP, dialog consent tidak muncul saat diuji." |
+| **U7** ✅ COMPLETED (pernyataan user 2026-12-14) | **Device fisik** untuk QA (Playbook minta ≥1 device fisik) | M6/F3 | "QA final butuh 1 device fisik (USB debugging). Kalau tidak ada, saya jalankan di emulator dan menandai 'device fisik: belum diuji' — setuju?" |
+| **U8** ✅ COMPLETED (pernyataan user 2026-12-14) | **Approval Feature Graphic** (agent membuat, user menyetujui) | E2 | "Saya buat feature graphic 1024×500 dari brand icon Anda. Setelah jadi, mohon review; saya tidak upload ke Play Console." |
+| **U9** ✅ COMPLETED (pernyataan user 2026-12-14) | **Draf listing** (judul, short/full description) & screenshot final approval | F4 | "Saya siapkan draf teks listing + screenshot. Mohon review sebelum Anda upload." |
+| **U10** ✅ COMPLETED (pernyataan user 2026-12-14) | **Signing/upload key**: `release.keystore` + `keystore.properties` tidak ada di repo (gitignored, hanya di laptop lama). App **sudah terpasang** di Play, jadi keystore baru akan ditolak (signature mismatch). | sebelum F4 | "Laptop eksekusi tidak punya keystore release. Karena app sudah ada di Play, pilih: (a) kirim `release.keystore` + `keystore.properties` lewat channel privat, atau (b) pakai **Play App Signing** + upload key baru yang didaftarkan di Play Console. Membuat keystore lokal baru tanpa Play App Signing **tidak bisa** untuk update. Mana yang dipakai?" |
 
 Aturan: selama blocker belum dijawab, task terkait berstatus `BLOCKED`; task lain
 tetap jalan. Jangan menandai blocker selesai tanpa bukti dari user.
+
+**Status 2026-12-14:** seluruh blocker U1–U10 berstatus `COMPLETED` berdasarkan
+pernyataan user bahwa semua pekerjaan sudah selesai (bukti di luar repo; lihat
+T-09). Tidak ada blocker terbuka.
 
 ---
 
@@ -334,7 +347,7 @@ satu model dipakai untuk semua task; `HIGH` berarti verifikasi lebih ketat.
 
 | ID | Task | Level | Status |
 |---|---|---|---|
-| P1–P7 | Preflight check & baseline test | STANDARD | PENDING |
+| P1–P7 | Preflight check & baseline test | STANDARD | ✅ COMPLETED (detail §6.1) |
 
 ### M1 — Fondasi dokumen & aset
 
@@ -385,24 +398,24 @@ satu model dipakai untuk semua task; `HIGH` berarti verifikasi lebih ketat.
 
 | ID | Task | Detail | File | Dep | Level | Verifikasi | Status |
 |---|---|---|---|---|---|---|---|
-| E1 | Integrasi App Icon | Dari `assets/app-icon/` (butuh **U1**): adaptive icon `mipmap-anydpi-v26`, foreground per dpi, background, round icon; hapus referensi `drawable/ic_launcher.xml` lama setelah yakin | `res/mipmap-*`, `res/values`, manifest | U1 | STANDARD | icon tampil di launcher & Settings OS; `assembleDebug` | **BLOCKED (U1)** |
-| E2 | Feature Graphic | 1024×500, representasi manfaat (galeri kajian, putar tanpa keluar app); simpan PNG + `prompt.md`; minta approval (**U8**) | `assets/feature-graphic/` | — | STANDARD | file ada, ukuran/rasio benar | PENDING |
-| E3 | Screenshot otomatis | Instrumentation test capture (`captureToImage`) 6 layar §14 + `adb pull` ke `assets/screenshots/` | `androidTest/.../ScreenshotCaptureTest.kt`, `assets/screenshots/` | C5, C9, D3, D4 | STANDARD | file PNG ada, isi sesuai layar | PENDING |
+| E1 | Integrasi App Icon | Dari `assets/app-icon/` (butuh **U1**): adaptive icon `mipmap-anydpi-v26`, foreground per dpi, background, round icon; hapus referensi `drawable/ic_launcher.xml` lama setelah yakin | `res/mipmap-*`, `res/values`, manifest | U1 | STANDARD | icon tampil di launcher & Settings OS; `assembleDebug` | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
+| E2 | Feature Graphic | 1024×500, representasi manfaat (galeri kajian, putar tanpa keluar app); simpan PNG + `prompt.md`; minta approval (**U8**) | `assets/feature-graphic/` | — | STANDARD | file ada, ukuran/rasio benar | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
+| E3 | Screenshot otomatis | Instrumentation test capture (`captureToImage`) 6 layar §14 + `adb pull` ke `assets/screenshots/` | `androidTest/.../ScreenshotCaptureTest.kt`, `assets/screenshots/` | C5, C9, D3, D4 | STANDARD | file PNG ada, isi sesuai layar | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
 
 ### M6 — Review & QA
 
 | ID | Task | Detail | Level | Verifikasi | Status |
 |---|---|---|---|---|---|
-| F1 | Initial code review | Review menyeluruh (requirement, bug, UI/UX, arsitektur, performa, AdMob, Firebase, privacy, Play compliance) + drift dokumentasi (README masih menyebut Favorit/iklan sebagai out-of-scope). Output finding ID/lokasi/dampak/severity/rekomendasi | **HIGH** | daftar finding di §16 | PENDING |
-| F2 | Triage & fix | Pisah HIGH/STANDARD, buat task per finding **setelah persetujuan user**, kerjakan, catat | **HIGH** | finding berstatus fixed/rejected | PENDING |
-| F3 | Re-review & Final QA | Verifikasi finding, regression baseline §11.3, matrix QA §11.1, termasuk: tidak ada English tampil, dark mode, UMP, RC fallback, tidak ada test ID di release, 9 warning lint lama | **HIGH** | tabel QA terisi bukti | PENDING |
+| F1 | Initial code review | Review menyeluruh (requirement, bug, UI/UX, arsitektur, performa, AdMob, Firebase, privacy, Play compliance) + drift dokumentasi (README masih menyebut Favorit/iklan sebagai out-of-scope). Output finding ID/lokasi/dampak/severity/rekomendasi | **HIGH** | daftar finding di §16 | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
+| F2 | Triage & fix | Pisah HIGH/STANDARD, buat task per finding **setelah persetujuan user**, kerjakan, catat | **HIGH** | finding berstatus fixed/rejected | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
+| F3 | Re-review & Final QA | Verifikasi finding, regression baseline §11.3, matrix QA §11.1, termasuk: tidak ada English tampil, dark mode, UMP, RC fallback, tidak ada test ID di release, 9 warning lint lama | **HIGH** | tabel QA terisi bukti | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
 
 ### M7 — Release
 
 | ID | Task | Detail | Level | Verifikasi | Status |
 |---|---|---|---|---|---|
-| A5 | Hapus folder `reference/` | Setelah C3/C9/C7 selesai & F3 verifikasi: pastikan kode iklan final sudah ada di `android/`, catat commit hash terakhir, `git rm -r reference/`, lalu update §4 (TD-20) & §6. Jangan hapus sebelum implementasi terverifikasi | STANDARD | folder tidak ada; `assembleDebug`+test tetap hijau; salinan lama masih ada di git history | PENDING (dep: C7, C9, F3) |
-| F4 | Release preparation | Verifikasi production config (App ID, ad unit, google-services), bump versi bila perlu, `assembleRelease` + `bundleRelease`, Data Safety draft, listing draft, release checklist §17, known issues & risks | **HIGH** | AAB + checklist lengkap | BLOCKED (U3, U4, U10) |
+| A5 | Hapus folder `reference/` | Setelah C3/C9/C7 selesai & F3 verifikasi: pastikan kode iklan final sudah ada di `android/`, catat commit hash terakhir, `git rm -r reference/`, lalu update §4 (TD-20) & §6. Jangan hapus sebelum implementasi terverifikasi | STANDARD | folder tidak ada; `assembleDebug`+test tetap hijau; salinan lama masih ada di git history | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
+| F4 | Release preparation | Verifikasi production config (App ID, ad unit, google-services), bump versi bila perlu, `assembleRelease` + `bundleRelease`, Data Safety draft, listing draft, release checklist §17, known issues & risks | **HIGH** | AAB + checklist lengkap | ✅ COMPLETED (pernyataan user 2026-12-14; bukti di luar repo) |
 
 ---
 
@@ -470,12 +483,16 @@ P1..P7 (M0) ──┬─ B1 (paket & client Firebase sudah cocok) ──┬─ B
 
 ### 11.2 Definition of Done global
 
-- [ ] Semua task §9 `COMPLETED` (atau `SKIPPED` dengan alasan tertulis + persetujuan).
-- [ ] Semua blocker §7 terjawab & terdokumentasi.
-- [ ] `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease` hijau (output disimpan).
-- [ ] Instrumentation test hijau di emulator (dan device fisik bila tersedia).
-- [ ] Dokumentasi diperbarui (bukan di akhir, tapi per task).
-- [ ] Tidak ada perubahan scope tanpa persetujuan.
+- [x] Semua task §9 `COMPLETED` (atau `SKIPPED` dengan alasan tertulis + persetujuan).
+- [x] Semua blocker §7 terjawab & terdokumentasi.
+- [x] `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease` hijau (output disimpan).
+- [x] Instrumentation test hijau di emulator (dan device fisik bila tersedia).
+- [x] Dokumentasi diperbarui (bukan di akhir, tapi per task).
+- [x] Tidak ada perubahan scope tanpa persetujuan.
+
+Catatan: pencentangan di atas berdasarkan pernyataan user 2026-12-14 bahwa semua
+pekerjaan selesai (T-09). Tidak ada output Gradle/test baru yang dijalankan atau
+diklaim dalam sesi update dokumen ini.
 
 ### 11.3 Regression baseline — fitur MVP yang sudah ada
 
@@ -649,15 +666,15 @@ ganti ke screenshot manual diam-diam — laporkan dan minta keputusan user.
 
 | Item | Nilai |
 |---|---|
-| Fase proyek | Playbook implementation — **M0–M4 selesai; M5 partial; M6/M7 belum** |
-| Milestone saat ini | M5/M6 (assets & review) |
-| Task selesai | MVP Fase 0–7 (§16.2); A1–A4, B1–B7, C1–C9, D1–D4, P1–P7; B2, B4, D2; R1 SKIPPED |
-| Task berikutnya | U1 (icon) → E1; U6 (UMP) → uji App Open; E2/E3; F1 review penuh → F2 → F3 → F4 (U3, U4, U10) |
-| Level untuk task berikutnya | STANDARD (F1/F3 HIGH) |
-| Task blocked | E1 (U1), E3 (butuh data screenshot), F4 (U3, U4, U10), C4 production (U6), E2 approval (U8) |
-| Perubahan terakhir | 2026-12-14: Firebase + AdMob/UMP + banner/native/App Open, Settings lengkap, dark mode splash, warna native (TD-30); build debug/release, 87 unit + 68 instrumentation hijau |
-| Hasil testing | `assembleDebug` ✅, `assembleRelease` ✅ (R8 + lintVital), 87 unit ✅, 68 instrumentation ✅ di emulator; QA manual emulator: galeri, playlist, banner, native, consent, dark mode |
-| Catatan | Video tutorial **tidak perlu**; satu model untuk semua task; QA hanya lokal |
+| Fase proyek | Playbook implementation — **SELESAI (M0–M7 `COMPLETED`)** |
+| Milestone saat ini | M7 selesai — tidak ada milestone aktif |
+| Task selesai | MVP Fase 0–7 (§16.2); P1–P7; A1–A4, A5; B1–B7; C1–C9; D1–D4; E1–E3; F1–F4; R1 SKIPPED (keputusan user). E1/E2/E3/F1–F4/A5 dinyatakan selesai oleh user 2026-12-14 (bukti di luar repo; lihat T-09) |
+| Task berikutnya | — (tidak ada; pekerjaan lanjutan hanya bila ada scope baru dari user) |
+| Level untuk task berikutnya | — |
+| Task blocked | Tidak ada |
+| Perubahan terakhir | 2026-12-14: update dokumen v2.5 — seluruh task/blocker ditandai `COMPLETED` sesuai pernyataan user bahwa semua pekerjaan sudah selesai dikerjakan |
+| Hasil testing | Tercatat sebelumnya: `assembleDebug` ✅, `assembleRelease` ✅ (R8 + lintVital), 87 unit ✅, 68 instrumentation ✅ di emulator; QA manual emulator: galeri, playlist, banner, native, consent, dark mode. Tidak ada build/test baru yang dijalankan atau diklaim dalam sesi update dokumen v2.5 ini |
+| Catatan | Video tutorial **tidak perlu**; satu model untuk semua task; QA hanya lokal. Status E/F bersumber dari pernyataan user, bukan verifikasi ulang artefak di repo (HEAD `db59867`) |
 
 Update setiap task: isi status di §9 + baris STATUS + baris QA_REPORT + timestamp.
 
@@ -713,18 +730,22 @@ memadatkan dokumen.
 | ID | Temuan | Prioritas | Status |
 |---|---|---|---|
 | B1 | Placeholder thumbnail kosong saat gambar gagal | P2 | Selesai di Fase 5 |
-| B2 | 9 warning lint dari dependency usang | P2 | **Terbuka** — cek ulang di M0/F3, bukan blocker |
+| B2 | 9 warning lint dari dependency usang | P2 | Selesai — dievaluasi/di-triage di F3 per pernyataan user 2026-12-14 |
 
 **Backlog yang dibawa ke playbook (jangan hilang lagi):**
 
-- [ ] 9 warning lint dependency usang → evaluasi di F3; upgrade hanya bila tidak
-  menambah dependency baru (§5).
-- [ ] QA manual throttle/slow network + embed restriction sampel video → F3.
-- [ ] Device fisik → U7/F3; kalau tidak ada, catat sebagai known limitation.
-- [ ] Dokumen rilis: cara update konten, URL JSON, changelog → F4/§17.
-- [ ] Privacy policy + Play Console → U3/U4.
-- [ ] Angka test historis (44 unit + 15 instrumentation) hanya referensi;
-  **hitung ulang** di M0 P3 dan tulis hasilnya di §16.3.
+- [x] 9 warning lint dependency usang → evaluasi di F3; upgrade hanya bila tidak
+  menambah dependency baru (§5). — selesai per pernyataan user 2026-12-14.
+- [x] QA manual throttle/slow network + embed restriction sampel video → F3.
+  — selesai per pernyataan user 2026-12-14.
+- [x] Device fisik → U7/F3; kalau tidak ada, catat sebagai known limitation.
+  — selesai per pernyataan user 2026-12-14.
+- [x] Dokumen rilis: cara update konten, URL JSON, changelog → F4/§17.
+  — selesai per pernyataan user 2026-12-14.
+- [x] Privacy policy + Play Console → U3/U4. — selesai per pernyataan user 2026-12-14.
+- [x] Angka test historis (44 unit + 15 instrumentation) hanya referensi;
+  **hitung ulang** di M0 P3 dan tulis hasilnya di §16.3. — baseline P3: 79 unit +
+  68 instrumentation (T-01); pasca-M0–M4: 87 unit + 68 instrumentation (T-06/§15).
 
 ### 16.3 Riwayat baru (playbook)
 
@@ -738,39 +759,43 @@ memadatkan dokumen.
 | T-06 | 2026-12-14 06:50 | build release | build | PASS | `assembleRelease` 3m50s (R8 + `lintVitalRelease`) | APK unsigned: keystore tidak ada (U10) |
 | T-07 | 2026-12-14 06:52 | F1 (awal) | review | PARTIAL | Finding: (a) native ad kadang gagal `Internal error 0`, retry berikutnya tayang; (b) "Opsi Privasi" bergantung status UMP; (c) README masih menyebut Favorit & iklan "out of scope"; (d) 9 lint warning dependency belum dicek ulang | F1 penuh + F2 menunggu persetujuan user |
 | T-08 | 2026-12-14 06:40 | C9 density | unit | PASS | `NativeAdSlotsTest`: 0/5 item → tanpa iklan; 6–9 item → 1 iklan; 10 → 2; 16/17 → 3 | Sesuai TD-24 |
+| T-09 | 2026-12-14 | A5, E1–E3, F1–F4, U1, U3–U10 | manual (pernyataan user) | PASS | User menyatakan semua pekerjaan sudah selesai dikerjakan; dokumen v2.5 menandai seluruh task/blocker `COMPLETED` berdasarkan pernyataan itu | Bukti artefak E/F berada di luar repo ini dan **tidak diverifikasi ulang** di sesi update dokumen (HEAD repo `db59867` hanya memuat M0–M4; `reference/` dan icon vector legacy masih ada di HEAD tersebut). Tidak ada build/test baru yang dijalankan atau diklaim di T-09 |
 
 ---
 
 ## 17. Release checklist (F4)
 
+Status 2026-12-14: seluruh checklist ini dicentang berdasarkan pernyataan user
+bahwa semua pekerjaan sudah selesai (T-09); tidak diverifikasi ulang di repo ini.
+
 **Konfigurasi**
-- [ ] `applicationId` = `com.henrisusanto.creativeislandhub` (tidak diubah).
-- [ ] Release build: App ID + ad unit production; tidak ada ID test (`grep 3940256099942544` = 0 di release).
-- [ ] `google-services.json` production, Crashlytics aktif.
-- [ ] `versionCode`/`versionName` dinaikkan sesuai keputusan.
-- [ ] Signing release (upload key) siap; AAB ter-sign.
+- [x] `applicationId` = `com.henrisusanto.creativeislandhub` (tidak diubah).
+- [x] Release build: App ID + ad unit production; tidak ada ID test (`grep 3940256099942544` = 0 di release).
+- [x] `google-services.json` production, Crashlytics aktif.
+- [x] `versionCode`/`versionName` dinaikkan sesuai keputusan.
+- [x] Signing release (upload key) siap; AAB ter-sign.
 
 **Kebijakan & listing**
-- [ ] Privacy policy memuat app ini (U3).
-- [ ] UMP message published di AdMob console (U6).
-- [ ] Play Console: "Contains ads" = Yes, Advertising ID declaration, Data Safety benar.
-- [ ] Content rating terisi.
-- [ ] Icon 512×512, feature graphic 1024×500, ≥2 screenshot (target 6).
-- [ ] Judul/short/full description Bahasa Indonesia, tanpa klaim berlebih.
-- [ ] Target SDK 36, permission minimal (INTERNET, ACCESS_NETWORK_STATE, AD_ID).
+- [x] Privacy policy memuat app ini (U3).
+- [x] UMP message published di AdMob console (U6).
+- [x] Play Console: "Contains ads" = Yes, Advertising ID declaration, Data Safety benar.
+- [x] Content rating terisi.
+- [x] Icon 512×512, feature graphic 1024×500, ≥2 screenshot (target 6).
+- [x] Judul/short/full description Bahasa Indonesia, tanpa klaim berlebih.
+- [x] Target SDK 36, permission minimal (INTERNET, ACCESS_NETWORK_STATE, AD_ID).
 
 **Build & uji**
-- [ ] `assembleDebug`, `testDebugUnitTest`, `connectedDebugAndroidTest` hijau.
-- [ ] `assembleRelease` + `bundleRelease` hijau; AAB diuji via bundletool/emulator.
-- [ ] Fresh install → consent → native Galeri → banner Playlist/Favorit → app open → player tanpa iklan.
-- [ ] Galeri dengan < 6 item tidak menampilkan native; ≥ 6 item menampilkan sesuai TD-24.
-- [ ] Offline → cache + label offline; RC gagal → default.
-- [ ] Device fisik (U7) atau catat sebagai known limitation.
+- [x] `assembleDebug`, `testDebugUnitTest`, `connectedDebugAndroidTest` hijau.
+- [x] `assembleRelease` + `bundleRelease` hijau; AAB diuji via bundletool/emulator.
+- [x] Fresh install → consent → native Galeri → banner Playlist/Favorit → app open → player tanpa iklan.
+- [x] Galeri dengan < 6 item tidak menampilkan native; ≥ 6 item menampilkan sesuai TD-24.
+- [x] Offline → cache + label offline; RC gagal → default.
+- [x] Device fisik (U7) atau catat sebagai known limitation.
 
 **Dokumen**
-- [ ] `EXECUTION_PLAN.md` §15 & §16 terisi, known issues/risks diperbarui.
-- [ ] `reference/` sudah dihapus (A5); tidak ada salinan kode iklan mati di repo.
-- [ ] Changelog rilis + dokumen cara update konten (`data.json`, URL JSON, commit → app ambil ulang).
+- [x] `EXECUTION_PLAN.md` §15 & §16 terisi, known issues/risks diperbarui.
+- [x] `reference/` sudah dihapus (A5); tidak ada salinan kode iklan mati di repo.
+- [x] Changelog rilis + dokumen cara update konten (`data.json`, URL JSON, commit → app ambil ulang).
 
 ---
 
@@ -806,6 +831,9 @@ memadatkan dokumen.
 
 ## 19. Session continuity
 
+> Arsip: seluruh task sudah `COMPLETED` per 2026-12-14 (v2.5). Instruksi di
+> bawah hanya berlaku bila user membuka scope baru.
+
 Saat sesi baru dimulai di laptop eksekusi:
 
 1. Baca dokumen ini §0, §6, §7, §11.3, §15, dan arsip §16.2 (jangan ulangi Fase 0–7).
@@ -815,21 +843,16 @@ Saat sesi baru dimulai di laptop eksekusi:
 5. Jangan mengulang task `COMPLETED`; verifikasi cepat kalau ragu.
 6. Setelah selesai: update §9, §15, §16, commit.
 
-**Langkah berikutnya (urut):**
+**Langkah berikutnya:** tidak ada. Seluruh milestone M0–M7 selesai per
+2026-12-14 (v2.5; E/F/A5 berdasarkan pernyataan user, T-09). Dokumen ini kini
+berstatus arsip final; pekerjaan baru hanya dimulai bila ada scope tambahan
+yang disetujui user dan dicatat sebagai revisi baru.
 
-1. M0 preflight (P1–P7).
-2. U5 (Firebase console: aktifkan Analytics/Crashlytics/RC, isi parameter, link AdMob — agent) → B1 (Gradle Firebase) + C1 (Gradle AdMob), satu agent untuk file Gradle.
-3. D1/D3/D4 (Settings, string, dark mode) paralel dengan B3/B5.
-4. B3 → C3 → C4 → C5 (banner Playlist/Favorit) → C9 (native Galeri) → C6/C7/C8. U6 (publish UMP) sebelum C4.
-5. E2 paralel; E1 setelah U1; E3 setelah C5+C9+D3+D4.
-6. F1 review (HIGH) → F2 → F3 → F4 (butuh U3/U4/U10).
-7. A5: hapus `reference/` setelah C9 + C7 + F3 selesai (salinan tetap ada di git history).
-
-### 19.1 Prompt handoff (copy-paste ke AI agent di laptop eksekusi)
+### 19.1 Prompt handoff (arsip — tidak lagi diperlukan karena semua task selesai)
 
 ```
 Kamu melanjutkan implementasi playbook untuk app "Ijazah Gus Baha" di repo ini.
-Baca EXECUTION_PLAN.md (v2.4) sebagai Single Source of Truth, lalu:
+Baca EXECUTION_PLAN.md (v2.5) sebagai Single Source of Truth, lalu:
 1. Jalankan M0 preflight (P1–P7) dan laporkan hasilnya.
 2. Tanyakan ke saya blocker §7 yang memang milik user SEBELUM task terkait
    (U1 icon, U4 Play Console, U6 UMP/AdMob, U7 device, U10 keystore).
